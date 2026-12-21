@@ -1,5 +1,9 @@
 ; Builds the Windows installer. Run it with: wails3 package
 ; It installs for the current user only, so Windows never asks for an administrator.
+;
+; People see Slipstream's own setup window (setupservice.go and frontend/src/setup).
+; This opens it, and the window runs this same file again with /S to do the work.
+; The plain pages below only appear if that window can't open.
 Unicode true
 SetCompressor /SOLID lzma
 
@@ -26,15 +30,8 @@ InstallDirRegKey HKCU "${UNINST_KEY}" "InstallLocation"
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
 !define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_TITLE "Slipstream is installed"
-!define MUI_FINISHPAGE_TEXT "You can find it in the Start menu."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Slipstream"
-; The finish page has no box for a shortcut, so this one, meant for a readme, does it.
-!define MUI_FINISHPAGE_SHOWREADME ""
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Add a desktop shortcut"
-!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION addDesktopShortcut
 
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -64,12 +61,48 @@ InstallDirRegKey HKCU "${UNINST_KEY}" "InstallLocation"
     ${EndIf}
 !macroend
 
-Function .onInit
-    !insertmacro wails.checkArchitecture
+; Opens the setup window from the copy of the app in $PLUGINSDIR, and leaves when it
+; closes. It only carries on from here if the window could not open.
+!macro openWindow ARGUMENTS
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\${PRODUCT_EXECUTABLE}" --setup ${ARGUMENTS}' $0
+    ${IfNot} ${Errors}
+    ${AndIf} $0 == 0
+        ; The browser part can take a moment to let go of its files.
+        SetOutPath $TEMP
+        ${ForEach} $1 1 20 + 1
+            RMDir /r "$PLUGINSDIR\view"
+            ${IfNot} ${FileExists} "$PLUGINSDIR\view\*.*"
+                ${ExitFor}
+            ${EndIf}
+            Sleep 250
+        ${Next}
+        Quit
+    ${EndIf}
+!macroend
+
+; The window needs WebView2. Windows 11 has it, but an older Windows 10 may not.
+Function getWebView
+    !insertmacro wails.webview2runtime
 FunctionEnd
 
-Function addDesktopShortcut
-    CreateShortcut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+Function .onInit
+    !insertmacro wails.checkArchitecture
+    ${IfNot} ${Silent}
+        InitPluginsDir
+        Call getWebView
+        SetOutPath $PLUGINSDIR
+        !insertmacro wails.files
+        !insertmacro openWindow 'install "$EXEPATH" "$INSTDIR" "${INFO_PRODUCTVERSION}"'
+    ${EndIf}
+FunctionEnd
+
+Function un.onInit
+    ${IfNot} ${Silent}
+        InitPluginsDir
+        CopyFiles /SILENT "$INSTDIR\${PRODUCT_EXECUTABLE}" "$PLUGINSDIR"
+        !insertmacro openWindow 'remove "$INSTDIR\uninstall.exe" "$INSTDIR"'
+    ${EndIf}
 FunctionEnd
 
 Section
@@ -83,6 +116,12 @@ Section
     File "..\..\..\bin\THIRD-PARTY-NOTICES.txt"
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/DESKTOP" $1
+    ${IfNot} ${Errors}
+        CreateShortcut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${EndIf}
 
     !insertmacro wails.writeUninstaller
     WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"

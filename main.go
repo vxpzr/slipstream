@@ -13,6 +13,10 @@ import (
 var assets embed.FS
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--setup" {
+		runSetup(os.Args[2:])
+		return
+	}
 	initial := ""
 	if len(os.Args) > 1 {
 		initial = os.Args[1]
