@@ -1,0 +1,11 @@
+<!-- Source for appicon.png. An S drawn as a branch line, ending in a commit. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6e0d5"/><stop offset="1" stop-color="#c4bcae"/></linearGradient>
+    <linearGradient id="stone" gradientUnits="userSpaceOnUse" x1="0" y1="212" x2="0" y2="784"><stop offset="0" stop-color="#3a3836"/><stop offset="1" stop-color="#232221"/></linearGradient>
+  </defs>
+  <rect x="40" y="40" width="944" height="944" rx="216" fill="url(#tile)"/>
+  <rect x="45" y="45" width="934" height="934" rx="211" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="10"/>
+  <path d="M580 292H430a110 110 0 0 0 0 220h164a110 110 0 0 1 0 220H274" fill="none" stroke="url(#stone)" stroke-width="104" stroke-linecap="round"/>
+  <circle cx="746" cy="292" r="80" fill="url(#stone)"/>
+</svg>
