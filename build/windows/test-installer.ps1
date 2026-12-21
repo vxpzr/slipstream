@@ -18,7 +18,7 @@ if (Test-Path $dir) { throw 'Slipstream is already installed here. Run this on a
 
 Confirm-That 'installs' ((Install) -eq 0)
 Confirm-That 'puts the app in place' (Test-Path $exe)
-Confirm-That 'includes the licences' (Test-Path (Join-Path $dir 'THIRD-PARTY-NOTICES.txt'))
+Confirm-That 'includes the licences' ((Test-Path (Join-Path $dir 'LICENSE.txt')) -and (Test-Path (Join-Path $dir 'THIRD-PARTY-NOTICES.txt')))
 Confirm-That 'adds it to the Start menu' (Test-Path $link)
 $entry = Get-ItemProperty $key
 Confirm-That 'is listed in Windows settings' ($entry.DisplayName -eq 'Slipstream' -and $entry.InstallLocation -eq $dir)
@@ -46,5 +46,5 @@ for ($i = 0; $i -lt 60 -and ((Test-Path $key) -or (Test-Path $exe)); $i++) { Sta
 Start-Sleep 1
 Confirm-That 'uninstalls the app' (-not (Test-Path $exe) -and -not (Test-Path $key) -and -not (Test-Path $link))
 Confirm-That 'removes the uninstaller' (-not (Test-Path (Join-Path $dir 'uninstall.exe')))
-Confirm-That 'keeps files that are not its own' (Test-Path $other)
+Confirm-That 'keeps files that are not its own, and nothing else' ((Get-ChildItem $dir -Name) -join '|' -eq 'my notes.txt')
 Write-Host 'The installer works.'

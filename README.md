@@ -123,3 +123,7 @@ Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and 
 
 
 **Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, then push a tag such as `v0.2.0`. GitHub builds and tests the installer and leaves a draft release for you to publish.
+
+## Licence
+
+Slipstream is free to use, change and share under the [MIT licence](LICENSE).

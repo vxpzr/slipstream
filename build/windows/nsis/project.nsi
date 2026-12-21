@@ -79,6 +79,7 @@ Section
 
     SetOutPath $INSTDIR
     !insertmacro wails.files
+    File "/oname=LICENSE.txt" "..\..\..\LICENSE"
     File "..\..\..\bin\THIRD-PARTY-NOTICES.txt"
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
@@ -96,6 +97,7 @@ Section "uninstall"
     ; Only what the installer put there. The folder may hold other things, because
     ; the user can pick any folder to install into.
     Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    Delete "$INSTDIR\LICENSE.txt"
     Delete "$INSTDIR\THIRD-PARTY-NOTICES.txt"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
