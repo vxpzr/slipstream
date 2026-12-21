@@ -14,11 +14,11 @@
   import Swap from './Swap.svelte'
   import Tabs from './Tabs.svelte'
   import { MOVE, appear, ms } from './motion'
-  import { pulls } from './pulls.svelte'
+  import type { Pulls } from './pulls.svelte'
   import { store } from './store.svelte'
   import { ago } from './time'
 
-  let { number }: { number: number } = $props()
+  let { pulls, number, repo = false }: { pulls: Pulls; number: number; /** Say which repository it is in. */ repo?: boolean } = $props()
 
   const detail = $derived(pulls.details[number])
   const pull = $derived(detail ?? pulls.known[number])
@@ -37,7 +37,7 @@
     checking: 'GitHub is checking whether this can merge.',
   }
   const live = $derived(pull?.state === 'open' || pull?.state === 'draft')
-  const problem = $derived(live && detail ? (blocked[detail.state === 'draft' ? 'draft' : detail.merge.state] ?? '') : '')
+  const problem = $derived(live && detail ? (detail.state === 'draft' ? blocked.draft : (blocked[detail.merge.state] ?? '')) : '')
 
   async function review() {
     pulls.tab = 'conversation'
@@ -90,7 +90,7 @@
 </script>
 
 {#snippet card()}
-  {#if pulls.spot}<LineThread {number} spot={pulls.spot} onclose={() => (pulls.spot = null)} />{/if}
+  {#if pulls.spot}<LineThread {pulls} {number} spot={pulls.spot} onclose={() => (pulls.spot = null)} />{/if}
 {/snippet}
 
 {#snippet failed()}
@@ -105,11 +105,13 @@
         {#if detail}
           <div class="actions">
             <button class="btn only" aria-label="Open on GitHub" title="Open on GitHub" onclick={() => open(detail.url)}><Icon name="external" /></button>
-            {#if live}
-              <button class="btn" title="Switch your files to this branch" disabled={pulls.switching} onclick={() => pulls.checkout(number)}><Icon name="branch" />{pulls.switching ? 'Switching' : 'Switch to branch'}</button>
+            {#if live && (!pulls.visiting || pulls.local)}
+              <button class="btn" in:appear title="Switch your files to this branch" disabled={pulls.switching} onclick={() => pulls.checkout(number)}><Icon name="branch" />{pulls.switching ? 'Switching' : 'Switch to branch'}</button>
             {/if}
             <button class="btn" onclick={review}>{live && !detail.mine ? 'Review' : 'Comment'}</button>
-            {#if live && detail.merge.allowed}
+            {#if detail.state === 'draft' && (detail.mine || detail.merge.allowed)}
+              <button class="btn primary" disabled={pulls.busy} onclick={() => pulls.markReady(number)}>Ready for review</button>
+            {:else if live && detail.merge.allowed}
               <button class="btn primary" disabled={!!problem || pulls.busy} title={problem} onclick={() => (pulls.merging = number)}>Merge</button>
             {/if}
           </div>
@@ -117,6 +119,7 @@
       </div>
       <div class="facts muted">
         <span class="pill {pull.state}">{states[pull.state]}</span>
+        {#if repo && pulls.slug}<span class="from">{pulls.slug.owner}/{pulls.slug.name}</span>{/if}
         <span class="truncate">
           {#if !detail}{pull.author.login}
           {:else if pull.state === 'merged'}<code>{detail.head}</code> by {pull.author.login} was merged into <code>{detail.base}</code>
@@ -188,7 +191,7 @@
                     {/each}
                   </article>
                 {/each}
-                <Composer bind:this={composer} {number} canReview={live && !detail.mine} />
+                <Composer {pulls} bind:this={composer} {number} canReview={live && !detail.mine} />
               </div>
             </div>
           {:else if error}{@render failed()}
@@ -204,6 +207,7 @@
   header { flex: none; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
   .heading { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; min-height: 32px; }
   .actions { flex: none; display: flex; gap: 8px; }
+  .from { flex: none; color: var(--text); }
   .only { width: 32px; padding: 0; }
   h1 { flex: 1 1 240px; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; user-select: text; }
   h1 .muted { font-weight: 400; }

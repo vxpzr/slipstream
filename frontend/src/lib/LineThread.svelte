@@ -5,10 +5,10 @@
   import Prose from './Prose.svelte'
   import { keys } from './keys.svelte'
   import { MOVE, appear } from './motion'
-  import { pulls, type Spot } from './pulls.svelte'
+  import type { Pulls, Spot } from './pulls.svelte'
   import { ago } from './time'
 
-  let { number, spot, onclose }: { number: number; spot: Spot; onclose: () => void } = $props()
+  let { pulls, number, spot, onclose }: { pulls: Pulls; number: number; spot: Spot; onclose: () => void } = $props()
 
   let box: HTMLTextAreaElement
   const key = $derived(pulls.spotKey(number, spot))

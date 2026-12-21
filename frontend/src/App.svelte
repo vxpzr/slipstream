@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import MergeDialog from './lib/MergeDialog.svelte'
   import NewPull from './lib/NewPull.svelte'
   import Palette from './lib/Palette.svelte'
@@ -9,10 +9,12 @@
   import Toasts from './lib/Toasts.svelte'
   import TopBar from './lib/TopBar.svelte'
   import WindowControls, { isMac } from './lib/WindowControls.svelte'
+  import { inbox } from './lib/inbox.svelte'
   import { keys } from './lib/keys.svelte'
-  import { pulls } from './lib/pulls.svelte'
+  import { pulls, shared } from './lib/pulls.svelte'
   import { store } from './lib/store.svelte'
   import Changes from './views/Changes.svelte'
+  import Inbox from './views/Inbox.svelte'
   import History from './views/History.svelte'
   import Pulls from './views/Pulls.svelte'
   import Settings from './views/Settings.svelte'
@@ -20,13 +22,17 @@
   const viewOf = (id: string) => id.slice(id.lastIndexOf('|') + 1)
 
   onMount(() => void store.start())
+  $effect(() => {
+    const login = store.account?.login ?? ''
+    untrack(() => inbox.start(login))
+  })
 
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || keys.recording) return
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || pulls.merging !== null || pulls.creating) return
+    if (store.signingIn || shared.merging || pulls.creating) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && command.id !== 'open') return
     e.preventDefault()
@@ -45,17 +51,13 @@
           <div class="main">
             <TopBar />
             <main>
-              <Swap value={`${store.repo?.path}|${store.view}`} id={(v) => v} y={8}>
+              <Swap value={`${store.view === 'inbox' ? '' : store.repo?.path}|${store.view}`} id={(v) => v} y={8}>
                 {#snippet children(v)}
                   {#if viewOf(v) === 'changes'}<Changes />
                   {:else if viewOf(v) === 'history'}<History />
                   {:else if viewOf(v) === 'pulls'}<Pulls />
                   {:else if viewOf(v) === 'settings'}<Settings />
-                  {:else}
-                    <div class="empty">
-                      <strong>The inbox is being built</strong>Review requests, failing checks and mentions from every repo will land here.
-                      {#if !store.account}<button class="btn first" onclick={() => (store.signingIn = true)}>Sign in to GitHub</button>{/if}
-                    </div>
+                  {:else}<Inbox />
                   {/if}
                 {/snippet}
               </Swap>
@@ -75,7 +77,7 @@
 {/if}
 
 {#if store.signingIn}<SignIn />{/if}
-{#if pulls.merging !== null}<MergeDialog number={pulls.merging} />{/if}
+{#if shared.merging}<MergeDialog {...shared.merging} />{/if}
 {#if pulls.creating}<NewPull />{/if}
 {#if store.palette}<Palette />{/if}
 <Toasts />

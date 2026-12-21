@@ -69,6 +69,23 @@ func (s *RepoService) Recents() []RepoInfo {
 	return slices.Clone(s.recents)
 }
 
+// load gets a repository ready for use without showing it to the user.
+func (s *RepoService) load(ctx context.Context, dir string) (*git.Repo, error) {
+	if r, err := s.repo(dir); err == nil {
+		return r, nil
+	}
+	repo, err := git.Open(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open[repo.Path] == nil {
+		s.open[repo.Path] = repo
+	}
+	return s.open[repo.Path], nil
+}
+
 func (s *RepoService) OpenRepo(ctx context.Context, dir string) (*RepoInfo, error) {
 	repo, err := git.Open(ctx, dir)
 	if err != nil {

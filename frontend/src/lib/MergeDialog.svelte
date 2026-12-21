@@ -2,10 +2,10 @@
   import { untrack } from 'svelte'
   import Dialog from './Dialog.svelte'
   import Tabs from './Tabs.svelte'
-  import { pulls } from './pulls.svelte'
+  import type { Pulls } from './pulls.svelte'
   import { settings } from './settings.svelte'
 
-  let { number }: { number: number } = $props()
+  let { pulls, number }: { pulls: Pulls; number: number } = $props()
 
   // What the user is agreeing to, held still while the page behind refreshes.
   const pull = untrack(() => pulls.details[number])

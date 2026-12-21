@@ -2,6 +2,7 @@
   import { flip } from 'svelte/animate'
   import AccountButton from './AccountButton.svelte'
   import Icon from './Icon.svelte'
+  import { inbox } from './inbox.svelte'
   import { MOVE, appear, ms } from './motion'
   import { store, type View } from './store.svelte'
   import { isMac } from './WindowControls.svelte'
@@ -25,6 +26,7 @@
       <button class={["item", { on: store.view === view }]} aria-current={store.view === view ? 'page' : undefined}
         onclick={() => (store.view = view)}>
         <Icon name={view} />{label}
+        {#if view === 'inbox' && inbox.count}<span class="count" transition:appear>{inbox.count}</span>{/if}
         {#if view === 'changes' && changed}<span class="count" transition:appear>{changed}</span>{/if}
       </button>
     {/each}

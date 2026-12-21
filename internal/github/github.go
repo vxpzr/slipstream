@@ -286,7 +286,7 @@ func (c *Client) send(req *http.Request, out any) (int, error) {
 			Errors         []json.RawMessage
 		}
 		_ = json.Unmarshal(body, &problem)
-		if problem.Error != "" && res.StatusCode < 500 {
+		if problem.Error != "" && res.StatusCode < 500 && out != nil {
 			// The sign-in pages explain what went wrong in the reply itself.
 			return res.StatusCode, json.Unmarshal(body, out)
 		}
@@ -294,6 +294,9 @@ func (c *Client) send(req *http.Request, out any) (int, error) {
 			problem.Message = strings.ToLower(http.StatusText(res.StatusCode))
 		}
 		return res.StatusCode, fmt.Errorf("GitHub refused the request (%d): %s", res.StatusCode, cmp.Or(reasons(problem.Errors), problem.Message))
+	}
+	if out == nil {
+		return res.StatusCode, nil // the caller only needs to know that it worked
 	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return res.StatusCode, errors.New("GitHub sent a reply that Slipstream could not read.")

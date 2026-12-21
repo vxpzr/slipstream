@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -21,6 +22,21 @@ type PullService struct {
 // Slug is where a local repository lives on GitHub, or nil if it is not there.
 func (s *PullService) Slug(ctx context.Context, repo string) (*git.Slug, error) {
 	return with(s.repos, repo, func(r *git.Repo) (*git.Slug, error) { return r.GitHub(ctx) })
+}
+
+// Find returns where a GitHub repository is on this computer, or nothing. It only
+// looks at repositories the user has opened before, the latest first.
+func (s *PullService) Find(ctx context.Context, want git.Slug) string {
+	for _, known := range s.repos.Recents() {
+		r, err := s.repos.load(ctx, known.Path)
+		if err != nil {
+			continue // moved or deleted since
+		}
+		if slug, err := r.GitHub(ctx); err == nil && slug != nil && slug.Same(want) {
+			return r.Path
+		}
+	}
+	return ""
 }
 
 func (s *PullService) List(ctx context.Context, repo git.Slug, closed bool, after string) (*github.PullPage, error) {
@@ -84,6 +100,20 @@ func (s *PullService) CommitsSince(ctx context.Context, path, remote, base strin
 
 func (s *PullService) Create(ctx context.Context, repo git.Slug, p github.NewPull) (int, error) {
 	return s.github.CreatePull(ctx, repo, p)
+}
+
+func (s *PullService) MarkReady(ctx context.Context, id string) error {
+	return s.github.MarkReady(ctx, id)
+}
+
+func (s *PullService) Inbox(ctx context.Context) (*github.Inbox, error) { return s.github.Inbox(ctx) }
+
+func (s *PullService) MarkRead(ctx context.Context, ids []string) error {
+	return s.github.MarkRead(ctx, ids)
+}
+
+func (s *PullService) MarkAllRead(ctx context.Context, asOf time.Time) error {
+	return s.github.MarkAllRead(ctx, asOf)
 }
 
 // OpenLink opens a web page in the user's browser. Links come from other people's

@@ -50,6 +50,7 @@ type PullDetail struct {
 	// Partial means that there is more conversation or checks than was fetched.
 	Partial bool `json:"partial"`
 
+	ID      string `json:"id"`      // what GitHub calls it when changing its state
 	HeadSHA string `json:"headSha"` // the commit being looked at
 	Mine    bool   `json:"mine"`
 	// HeadRepo is where the branch lives, or nil if that repository was deleted.
@@ -247,7 +248,7 @@ const detailQuery = `query($owner: String!, $name: String!, $number: Int!) {
     viewerPermission mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed viewerDefaultMergeMethod
     pullRequest(number: $number) {
       ` + pullFields + `
-      url bodyHTML createdAt additions deletions changedFiles mergeable mergeStateStatus baseRefName headRefName headRefOid viewerDidAuthor
+      id url bodyHTML createdAt additions deletions changedFiles mergeable mergeStateStatus baseRefName headRefName headRefOid viewerDidAuthor
       headRepositoryOwner { login } headRepository { name owner { login } }
       reviewThreads(last: 100) { totalCount nodes {
         path line diffSide isResolved
@@ -280,6 +281,7 @@ func (c *Client) Pull(ctx context.Context, repo git.Slug, number int) (*PullDeta
 			ViewerDefaultMergeMethod string
 			PullRequest              *struct {
 				pullNode
+				ID                       string
 				MergeStateStatus         string
 				HeadRefOid               string
 				ViewerDidAuthor          bool
@@ -350,6 +352,7 @@ func (c *Client) Pull(ctx context.Context, repo git.Slug, number int) (*PullDeta
 		CheckRuns: []Check{}, Events: []Event{},
 		Partial: n.Comments.TotalCount > len(n.Comments.Nodes) || n.Reviews.TotalCount > len(n.Reviews.Nodes),
 	}
+	d.ID = n.ID
 	d.HeadSHA, d.Mine, d.HeadBranch = n.HeadRefOid, n.ViewerDidAuthor, n.HeadRefName
 	if h := n.HeadRepository; h != nil {
 		d.HeadRepo = &git.Slug{Owner: h.Owner.Login, Name: h.Name}

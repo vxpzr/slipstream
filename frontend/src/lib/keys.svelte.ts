@@ -1,3 +1,4 @@
+import { inbox } from './inbox.svelte'
 import { pulls } from './pulls.svelte'
 import { settings } from './settings.svelte'
 import { store, type View } from './store.svelte'
@@ -13,7 +14,7 @@ const hasRemote = () => !!store.status?.hasRemote
 export const commands: Command[] = [
   { id: 'palette', group: 'General', label: 'Search commands', standard: 'Mod+K', run: () => store.togglePalette() },
   { id: 'open', group: 'General', label: 'Open a repository', standard: 'Mod+O', run: () => void store.pickRepo() },
-  { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true) } },
+  { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true) } },
   { id: 'settings', group: 'General', label: 'Settings', standard: 'Mod+Comma', run: show('settings') },
   { id: 'inbox', group: 'Go to', label: 'Inbox', standard: 'Mod+1', run: show('inbox') },
   { id: 'changes', group: 'Go to', label: 'Changes', standard: 'Mod+2', run: show('changes') },

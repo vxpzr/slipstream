@@ -8,7 +8,7 @@
 
 ![Slipstream showing a list of changed files and a diff](docs/screenshot.png)
 
-> **Early version.** Everyday Git works. GitHub features, such as pull requests, are still being built.
+> **Early version.** Everyday Git, pull requests and the inbox work. See [what's coming next](#what-works).
 
 ## Get started
 
@@ -68,14 +68,15 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 
 | Ready | Coming next |
 |---|---|
-| View changes and commit them | Fork repositories |
-| Undo a commit | One inbox for all your repositories |
-| Browse history | Commit single lines, discard and stash |
-| Create and switch branches | Merge, rebase and clone |
-| Fetch, pull, push and publish | Syntax highlighting |
+| View changes and commit them | Fork and clone repositories |
+| Undo a commit | Commit single lines, discard and stash |
+| Browse history | Merge and rebase |
+| Create and switch branches | Syntax highlighting |
+| Fetch, pull, push and publish | |
 | Sign in to GitHub | |
 | Create, review and merge pull requests | |
 | Comment on single lines of code | |
+| One inbox for all your repositories | |
 | Settings, with shortcuts you can change | |
 | Dark and light themes | |
 

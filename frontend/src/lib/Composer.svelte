@@ -2,9 +2,9 @@
 <script lang="ts">
   import Tabs from './Tabs.svelte'
   import { keys } from './keys.svelte'
-  import { pulls, type Verdict } from './pulls.svelte'
+  import type { Pulls, Verdict } from './pulls.svelte'
 
-  let { number, canReview }: { number: number; canReview: boolean } = $props()
+  let { pulls, number, canReview }: { pulls: Pulls; number: number; canReview: boolean } = $props()
 
   let box: HTMLTextAreaElement
   let root: HTMLElement

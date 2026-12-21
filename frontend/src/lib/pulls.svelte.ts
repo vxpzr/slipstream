@@ -17,7 +17,18 @@ const SETTLE_MS = 120
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-class Pulls {
+/** What every repository's pull requests have in common. */
+class Shared {
+  /** Unsent words. These outlive a change of repository, so nothing typed is lost. */
+  drafts = $state.raw<Record<string, Draft>>({})
+  merging = $state.raw<{ pulls: Pulls; number: number } | null>(null)
+  /** Told after anything is changed on GitHub. */
+  listeners = new Set<() => void>()
+}
+export const shared = new Shared()
+
+/** The pull requests of the open repository or, given one, of a repository visited from the inbox. */
+export class Pulls {
   /** undefined until known, null when the repository is not on GitHub. */
   slug = $state.raw<Slug | null | undefined>(undefined)
   filter = $state<Filter>('open')
@@ -34,10 +45,9 @@ class Pulls {
   /** The open file in each pull request. */
   file = $state.raw<Record<number, string>>({})
 
-  /** Unsent words. These outlive a change of repository, so nothing typed is lost. */
-  drafts = $state.raw<Record<string, Draft>>({})
   busy = $state(false)
-  merging = $state<number | null>(null)
+  /** Where a visited repository is on this computer, if it is. */
+  local = $state('')
   switching = $state(false)
   /** The line whose conversation is open. */
   spot = $state.raw<Spot | null>(null)
@@ -53,6 +63,22 @@ class Pulls {
   #loadedAt = 0
   #filesFrom: Record<number, string> = {}
   #loadingMore = false
+
+  readonly visiting: boolean
+
+  constructor(visit?: Slug) {
+    this.visiting = !!visit
+    if (visit) this.slug = visit
+  }
+
+  get drafts() { return shared.drafts }
+  set drafts(d) { shared.drafts = d }
+
+  get merging() { return shared.merging?.pulls === this ? shared.merging.number : null }
+  set merging(number: number | null) {
+    if (number !== null) shared.merging = { pulls: this, number }
+    else if (shared.merging?.pulls === this) shared.merging = null
+  }
 
   /** Called whenever the view is shown, or its repository or account changes. */
   async open(repo: string, login: string) {
@@ -91,6 +117,11 @@ class Pulls {
 
   refreshIfStale() {
     if (this.slug && Date.now() - this.#loadedAt > STALE_MS) void this.refresh()
+  }
+
+  /** Makes the next look at the list fetch it again. */
+  expire() {
+    this.#loadedAt = 0
   }
 
   async refresh(byHand = false) {
@@ -253,12 +284,13 @@ class Pulls {
   async checkout(number: number) {
     const slug = this.slug
     const detail = this.details[number]
-    const repo = store.repo
-    if (!slug || !detail || !repo || this.switching) return
+    const path = this.visiting ? this.local : store.repo?.path
+    if (!slug || !detail || !path || this.switching) return
     this.switching = true
     try {
-      const name = await api.Checkout(repo.path, slug, number, detail.headRepo, detail.headBranch)
-      store.toast(`Switched to ${name}`)
+      const name = await api.Checkout(path, slug, number, detail.headRepo, detail.headBranch)
+      if (path !== store.repo?.path) await store.openRepo(path)
+      store.toast(this.visiting ? `Switched to ${name} in ${slug.name}` : `Switched to ${name}`)
     } catch (e) {
       store.fail(e)
     } finally {
@@ -287,6 +319,13 @@ class Pulls {
     await this.#act(number, `Merged #${number}`, () => api.Merge(slug, number, sha, method))
   }
 
+  /** Takes a pull request out of draft. */
+  async markReady(number: number) {
+    const detail = this.details[number]
+    if (!detail || this.busy) return
+    await this.#act(number, `#${number} is ready for review`, () => api.MarkReady(detail.id))
+  }
+
   async #act(number: number, done: string, run: () => PromiseLike<void>) {
     const session = this.#session
     this.busy = true
@@ -301,9 +340,11 @@ class Pulls {
       this.merging = null
     }
     // Look again either way: a lost connection can hide that it worked.
+    for (const tell of shared.listeners) tell()
+    if (this.visiting) pulls.expire()
     if (session !== this.#session) return
     if (this.selected === number) await this.#load(number, 0)
-    if (session === this.#session) void this.refresh()
+    if (session === this.#session && !this.visiting) void this.refresh()
   }
 
   selectFile(number: number, path: string) {

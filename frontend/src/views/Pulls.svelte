@@ -84,7 +84,7 @@
         </section>
         <section class="detail">
           <Swap value={pulls.selected} id={String} duration={140}>
-            {#snippet children(n)}{#if n !== null}<PullView number={n} />{/if}{/snippet}
+            {#snippet children(n)}{#if n !== null}<PullView {pulls} number={n} />{/if}{/snippet}
           </Swap>
         </section>
       </div>
