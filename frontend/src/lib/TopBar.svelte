@@ -1,0 +1,61 @@
+<script lang="ts">
+  import Icon from './Icon.svelte'
+  import Menu from './Menu.svelte'
+  import Picker, { type Choice } from './Picker.svelte'
+  import Swap from './Swap.svelte'
+  import { store } from './store.svelte'
+
+  let { onpalette }: { onpalette: () => void } = $props()
+
+  const repoChoices = $derived<Choice[]>([
+    ...store.recents.map((r): Choice => ({ key: r.path, label: r.name, hint: r.path, icon: 'repo', current: r.path === store.repo?.path, run: () => void store.openRepo(r.path) })),
+    { key: 'open', label: 'Open a repository…', icon: 'folder', run: () => void store.pickRepo() },
+  ])
+  const branchChoices = $derived(store.branches.map((b): Choice => ({
+    key: `${b.remote}-${b.name}`, label: b.name, hint: b.remote ? 'remote' : undefined, icon: 'branch', current: b.current,
+    run: () => { if (!b.current) void store.switchBranch(b) },
+  })))
+  const branch = $derived(store.status?.branch || (store.status?.head ? `Detached at ${store.status.head.slice(0, 7)}` : '…'))
+  const sync = $derived(store.sync)
+  const face = $derived(store.syncing ? { ...sync, label: { fetch: 'Fetching', pull: 'Pulling', push: 'Pushing' }[sync.action], count: 0 } : sync)
+
+  function create(name: string): Choice | null {
+    const clean = name.replace(/\s+/g, '-')
+    if (store.branches.some((b) => b.name === clean)) return null
+    return { key: 'create', label: `Create branch “${clean}”`, icon: 'plus', run: () => void store.createBranch(clean) }
+  }
+</script>
+
+<header>
+  <Menu icon="repo" title="Repository" label={store.repo?.name ?? ''}>
+    {#snippet children(close)}<Picker choices={repoChoices} placeholder="Find a repository" onpick={close} />{/snippet}
+  </Menu>
+  <Menu icon="branch" title="Branch" label={branch}>
+    {#snippet children(close)}<Picker choices={branchChoices} placeholder="Find or create a branch" extra={create} onpick={close} />{/snippet}
+  </Menu>
+  {#if store.status?.operation}<span class="operation">{store.status.operation} in progress</span>{/if}
+  <button class="palette muted" onclick={onpalette}>Search commands<kbd>Ctrl K</kbd></button>
+  <button class={['btn', 'sync', { primary: sync.enabled && sync.label !== 'Fetch', busy: store.syncing }]}
+    disabled={!sync.enabled || store.syncing} onclick={() => store.runSync(sync.action)}>
+    <Swap value={face} id={(f) => f.label} y={6}>
+      {#snippet children(f)}
+        <span class="face"><Icon name={f.action} />{f.label}{#if f.count}<b>{f.count}</b>{/if}</span>
+      {/snippet}
+    </Swap>
+  </button>
+</header>
+
+<style>
+  header { flex: none; height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+  .operation { margin-left: 8px; color: var(--warn); white-space: nowrap; }
+  .palette { margin-left: auto; margin-right: 8px; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 7px; white-space: nowrap; transition: background var(--quick); }
+  .palette:hover { background: var(--raised); }
+  kbd { font: 11px var(--sans); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
+  .sync { position: relative; flex: none; width: 152px; padding: 0; overflow: hidden; }
+  .sync:disabled.busy { opacity: 1; }
+  .sync :global(.swap) { width: 100%; }
+  .face { height: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 40%; background: currentColor; animation: run 1.1s ease-in-out infinite alternate; }
+  @keyframes run { to { transform: translateX(150%); } }
+  @media (prefers-reduced-motion: reduce) { .busy::after { animation: none; width: 100%; opacity: 0.5; } }
+</style>

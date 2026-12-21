@@ -1,0 +1,30 @@
+<script lang="ts" module>
+  const paths = {
+    inbox: 'M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6z',
+    changes: 'M12 4v10M7 9h10M7 20h10',
+    history: 'M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3 9M3 4v5h5',
+    pulls: 'M6 8.5v7M6 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 20.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 15.500V9a3 3 0 0 0-3-3h-3M14.500 3.500 12 6l2.500 2.500M18 20.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+    branch: 'M6 4v11M6 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 9c0 4-4 5.500-9.500 7',
+    repo: 'M5 19V5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1 0-4h12',
+    chevron: 'm7 10 5 5 5-5',
+    check: 'm6 12.500 4 4 8-9',
+    plus: 'M12 5v14M5 12h14',
+    fetch: 'M20 11a8 8 0 0 0-14.500-3.500L3 10M3 5v5h5M4 13a8 8 0 0 0 14.500 3.500L21 14M21 19v-5h-5',
+    pull: 'M12 4v15M6 13l6 6 6-6',
+    push: 'M12 20V5M6 11l6-6 6 6',
+    close: 'M6 6l12 12M18 6 6 18',
+    folder: 'M3 6h6l2 2.500h10V19H3z',
+  }
+  export type IconName = keyof typeof paths
+</script>
+
+<script lang="ts">
+  let { name, size = 16 }: { name: IconName; size?: number } = $props()
+</script>
+
+<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
+
+<style>
+  svg { flex: none; display: block; }
+</style>

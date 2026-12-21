@@ -1,10 +1,213 @@
 package main
 
-import "github.com/wailsapp/wails/v3/pkg/application"
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"sync"
 
-// RepoService is everything the interface can ask the Go side to do.
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/vxpzr/slipstream/internal/git"
+)
+
+const maxRecents = 12
+
+// RepoService is everything the interface can ask the Go side to do. Each call
+// names its repository, so a slow reply can never land on the wrong one.
 type RepoService struct {
-	app *application.App
+	app     *application.App
+	initial string
+
+	mu      sync.Mutex
+	open    map[string]*git.Repo
+	recents []RepoInfo
 }
 
-func NewRepoService() *RepoService { return &RepoService{} }
+type RepoInfo struct {
+	Path string `json:"path"`
+	Name string `json:"name"`
+}
+
+func NewRepoService(initial string) *RepoService {
+	s := &RepoService{initial: initial, open: map[string]*git.Repo{}, recents: []RepoInfo{}}
+	if data, err := os.ReadFile(recentsFile()); err == nil {
+		if err := json.Unmarshal(data, &s.recents); err != nil {
+			log.Printf("ignoring unreadable recent repositories: %v", err)
+			s.recents = []RepoInfo{}
+		}
+	}
+	return s
+}
+
+func recentsFile() string {
+	dir := os.Getenv("SLIPSTREAM_CONFIG_DIR")
+	if dir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			base = os.TempDir()
+		}
+		dir = filepath.Join(base, "Slipstream")
+	}
+	return filepath.Join(dir, "recents.json")
+}
+
+// InitialRepo is the repository to show at launch: the one named on the command
+// line, or else the last one used. It is nil when there is neither.
+func (s *RepoService) InitialRepo(ctx context.Context) (*RepoInfo, error) {
+	if s.initial != "" {
+		return s.OpenRepo(ctx, s.initial)
+	}
+	for _, r := range s.Recents() {
+		if info, err := s.OpenRepo(ctx, r.Path); err == nil {
+			return info, nil
+		}
+	}
+	return nil, nil
+}
+
+func (s *RepoService) Recents() []RepoInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.recents)
+}
+
+func (s *RepoService) OpenRepo(ctx context.Context, dir string) (*RepoInfo, error) {
+	repo, err := git.Open(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	info := RepoInfo{Path: repo.Path, Name: path.Base(filepath.ToSlash(repo.Path))}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open[repo.Path] == nil {
+		s.open[repo.Path] = repo
+	}
+	s.recents = slices.DeleteFunc(s.recents, func(r RepoInfo) bool { return r.Path == info.Path })
+	s.recents = slices.Insert(s.recents, 0, info)
+	s.recents = s.recents[:min(len(s.recents), maxRecents)]
+	if err := s.saveRecents(); err != nil {
+		log.Printf("could not save recent repositories: %v", err)
+	}
+	return &info, nil
+}
+
+func (s *RepoService) saveRecents() error {
+	data, err := json.MarshalIndent(s.recents, "", "  ")
+	if err != nil {
+		return err
+	}
+	file := recentsFile()
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(file, data, 0o600)
+}
+
+// PickRepo shows the system folder picker. It returns nil if the user cancels.
+func (s *RepoService) PickRepo(ctx context.Context) (*RepoInfo, error) {
+	dir, err := s.app.Dialog.OpenFile().
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		SetTitle("Open a repository").
+		PromptForSingleSelection()
+	if err != nil {
+		return nil, err
+	}
+	if dir == "" {
+		return nil, nil
+	}
+	return s.OpenRepo(ctx, dir)
+}
+
+func (s *RepoService) repo(path string) (*git.Repo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r := s.open[path]; r != nil {
+		return r, nil
+	}
+	return nil, errors.New("that repository is not open")
+}
+
+func with[T any](s *RepoService, path string, fn func(*git.Repo) (T, error)) (T, error) {
+	r, err := s.repo(path)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return fn(r)
+}
+
+func (s *RepoService) do(path string, fn func(*git.Repo) error) error {
+	r, err := s.repo(path)
+	if err != nil {
+		return err
+	}
+	return fn(r)
+}
+
+func (s *RepoService) Status(ctx context.Context, repo string) (*git.Status, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Status, error) { return r.Status(ctx) })
+}
+
+func (s *RepoService) Diff(ctx context.Context, repo string, file git.File, staged bool, known string) (*git.Diff, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Diff, error) { return r.Diff(ctx, file, staged, known) })
+}
+
+func (s *RepoService) Stage(ctx context.Context, repo string, paths []string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Stage(ctx, paths) })
+}
+
+func (s *RepoService) Unstage(ctx context.Context, repo string, paths []string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Unstage(ctx, paths) })
+}
+
+func (s *RepoService) Commit(ctx context.Context, repo, summary, body string) (string, error) {
+	return with(s, repo, func(r *git.Repo) (string, error) { return r.Commit(ctx, summary, body) })
+}
+
+func (s *RepoService) UndoCommit(ctx context.Context, repo, hash string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.UndoCommit(ctx, hash) })
+}
+
+func (s *RepoService) Log(ctx context.Context, repo string, skip, limit int) ([]git.Commit, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.Commit, error) { return r.Log(ctx, skip, limit) })
+}
+
+func (s *RepoService) CommitFiles(ctx context.Context, repo, hash string) ([]git.File, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.File, error) { return r.CommitFiles(ctx, hash) })
+}
+
+func (s *RepoService) CommitDiff(ctx context.Context, repo, hash string, file git.File) (*git.Diff, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Diff, error) { return r.CommitDiff(ctx, hash, file) })
+}
+
+func (s *RepoService) Branches(ctx context.Context, repo string) ([]git.Branch, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.Branch, error) { return r.Branches(ctx) })
+}
+
+func (s *RepoService) SwitchBranch(ctx context.Context, repo, name string, remote bool) error {
+	return s.do(repo, func(r *git.Repo) error { return r.SwitchBranch(ctx, name, remote) })
+}
+
+func (s *RepoService) CreateBranch(ctx context.Context, repo, name string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.CreateBranch(ctx, name) })
+}
+
+func (s *RepoService) Fetch(ctx context.Context, repo string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Fetch(ctx) })
+}
+
+func (s *RepoService) Pull(ctx context.Context, repo string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Pull(ctx) })
+}
+
+func (s *RepoService) Push(ctx context.Context, repo string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Push(ctx) })
+}

@@ -1,0 +1,165 @@
+// Package git drives the user's own Git installation, so their hooks, commit
+// signing, credentials and config all keep working.
+package git
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	quickTimeout = time.Minute
+	slowTimeout  = 10 * time.Minute // network calls, and commits that run hooks
+	maxOutput    = 32 << 20
+)
+
+// Repo is a working tree on disk. The zero value is not usable; call Open.
+type Repo struct {
+	Path   string
+	gitDir string
+	// write keeps our own commands from fighting over Git's index lock.
+	write sync.Mutex
+}
+
+// cappedBuffer keeps the first maxOutput bytes and drops the rest, so a huge
+// diff cannot exhaust memory.
+type cappedBuffer struct {
+	bytes.Buffer
+	truncated bool
+}
+
+func (b *cappedBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if room := maxOutput - b.Len(); n > room {
+		b.truncated = true
+		p = p[:max(room, 0)]
+	}
+	b.Buffer.Write(p)
+	return n, nil
+}
+
+type result struct {
+	out       string
+	truncated bool
+}
+
+// Error is a failed Git command, with Git's own explanation.
+type Error struct {
+	Args   []string
+	Code   int
+	Stderr string
+}
+
+func (e *Error) Error() string {
+	if e.Stderr != "" {
+		return e.Stderr
+	}
+	return fmt.Sprintf("git %s failed (exit code %d)", strings.Join(e.Args, " "), e.Code)
+}
+
+func run(ctx context.Context, dir string, timeout time.Duration, stdin string, args ...string) (result, error) {
+	return runWith(ctx, "git", dir, timeout, stdin, args...)
+}
+
+func runWith(ctx context.Context, program, dir string, timeout time.Duration, stdin string, args ...string) (result, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, program, args...)
+	cmd.Dir = dir
+	cmd.WaitDelay = 2 * time.Second
+	cmd.Env = append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0",   // there is no terminal to answer in
+		"GIT_OPTIONAL_LOCKS=0",    // background reads must not block the user's own commands
+		"GIT_LITERAL_PATHSPECS=1", // a file named "*.go" means that file
+		"LC_ALL=C",
+	)
+	hideWindow(cmd)
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
+	var stdout, stderr cappedBuffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+
+	err := cmd.Run()
+	res := result{out: stdout.String(), truncated: stdout.truncated}
+	if err == nil {
+		return res, nil
+	}
+	if errors.Is(err, exec.ErrNotFound) {
+		return res, errors.New("Git was not found. Install Git, then restart Slipstream.")
+	}
+	if ctx.Err() == context.DeadlineExceeded {
+		return res, fmt.Errorf("git %s took too long and was stopped", args[0])
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = strings.TrimSpace(res.out) // e.g. "nothing to commit" goes to stdout
+		}
+		return res, &Error{Args: args, Code: exit.ExitCode(), Stderr: msg}
+	}
+	return res, err
+}
+
+// directGit is the program behind Git for Windows' launcher. Skipping the launcher
+// saves starting a second process on every read. Commands that change things still
+// use the launcher, because it sets up the environment that hooks rely on.
+var directGit = sync.OnceValue(func() string {
+	if runtime.GOOS != "windows" {
+		return "git"
+	}
+	res, err := run(context.Background(), "", quickTimeout, "", "--exec-path")
+	if err != nil {
+		return "git"
+	}
+	path := filepath.Join(strings.TrimSpace(res.out), "git.exe")
+	if _, err := os.Stat(path); err != nil {
+		return "git"
+	}
+	return path
+})
+
+func (r *Repo) read(ctx context.Context, args ...string) (result, error) {
+	return runWith(ctx, directGit(), r.Path, quickTimeout, "", args...)
+}
+
+func (r *Repo) change(ctx context.Context, timeout time.Duration, stdin string, args ...string) error {
+	r.write.Lock()
+	defer r.write.Unlock()
+	_, err := run(ctx, r.Path, timeout, stdin, args...)
+	return err
+}
+
+// Open finds the repository that contains path.
+func Open(ctx context.Context, path string) (*Repo, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s could not be opened", path)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s is not a folder", path)
+	}
+	res, err := run(ctx, path, quickTimeout, "", "rev-parse", "--show-toplevel", "--absolute-git-dir")
+	if err != nil {
+		if strings.Contains(err.Error(), "not a git repository") {
+			return nil, fmt.Errorf("%s is not a Git repository", path)
+		}
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimRight(res.out, "\r\n"), "\n")
+	if len(lines) != 2 {
+		return nil, fmt.Errorf("%s has no working files to show", path)
+	}
+	return &Repo{Path: strings.TrimSpace(lines[0]), gitDir: strings.TrimSpace(lines[1])}, nil
+}
