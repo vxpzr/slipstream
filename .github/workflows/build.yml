@@ -1,0 +1,86 @@
+# Checks every push. For a version tag such as v0.1.0 it also prepares a release,
+# which stays a draft until someone publishes it.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  windows:
+    # A pull request from a branch here has already been checked by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(node -p "require('./build/windows/info.json').fixed.product_version")
+          grep -q "INFO_PRODUCTVERSION \"$version\"" build/windows/nsis/wails_tools.nsh
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "The tag is $GITHUB_REF_NAME but the app is $version"; exit 1; }
+
+      - name: Install the build tools
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          [ -x "/c/Program Files (x86)/NSIS/makensis.exe" ] || choco install nsis -y --no-progress
+          echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
+
+      - name: Build the app and its installer
+        run: wails3 package
+
+      - name: Test the code
+        shell: bash
+        run: |
+          go vet . ./internal/...
+          go test . ./internal/...
+          cd frontend && npm run check
+
+      - name: Install it, open it and remove it
+        shell: pwsh
+        run: ./build/windows/test-installer.ps1 -Installer (Resolve-Path bin/slipstream-amd64-installer.exe)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: bin/slipstream-amd64-installer.exe
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+      - name: Prepare the release as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv slipstream-amd64-installer.exe Slipstream-Setup.exe
+          gh release create "$GITHUB_REF_NAME" Slipstream-Setup.exe --draft --verify-tag --title "Slipstream ${GITHUB_REF_NAME#v}" --generate-notes
