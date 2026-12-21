@@ -10,6 +10,7 @@
   import { store, type View } from './lib/store.svelte'
   import Changes from './views/Changes.svelte'
   import History from './views/History.svelte'
+  import Pulls from './views/Pulls.svelte'
 
   let palette = $state(false)
   let returnTo: HTMLElement | null = null
@@ -40,13 +41,6 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet later(what: string, plan: string)}
-  <div class="empty">
-    <strong>{what} {what.endsWith('s') ? 'are' : 'is'} being built</strong>{plan}
-    {#if !store.account}<button class="btn first" onclick={() => (store.signingIn = true)}>Sign in to GitHub</button>{/if}
-  </div>
-{/snippet}
-
 {#if store.ready}
   <Swap value={store.repo !== null} id={String}>
     {#snippet children(open)}
@@ -60,10 +54,12 @@
                 {#snippet children(v)}
                   {#if viewOf(v) === 'changes'}<Changes />
                   {:else if viewOf(v) === 'history'}<History />
-                  {:else if viewOf(v) === 'pulls'}
-                    {@render later('Pull requests', "You'll review, comment and merge here.")}
+                  {:else if viewOf(v) === 'pulls'}<Pulls />
                   {:else}
-                    {@render later('The inbox', 'Review requests, failing checks and mentions from every repo will land here.')}
+                    <div class="empty">
+                      <strong>The inbox is being built</strong>Review requests, failing checks and mentions from every repo will land here.
+                      {#if !store.account}<button class="btn first" onclick={() => (store.signingIn = true)}>Sign in to GitHub</button>{/if}
+                    </div>
                   {/if}
                 {/snippet}
               </Swap>

@@ -2,6 +2,7 @@
 package github
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,7 @@ const (
 
 var (
 	ErrSignedOut     = errors.New("Sign in to GitHub first.")
+	ErrNoAccess      = errors.New("GitHub can't find this, or your account doesn't have access to it.")
 	ErrNotRegistered = errors.New("This build of Slipstream isn't registered with GitHub yet, so it can't sign in.")
 )
 
@@ -194,23 +196,50 @@ func (c *Client) expire() error {
 
 // Get fetches an API path, such as "/user", into out.
 func (c *Client) Get(ctx context.Context, path string, out any) error {
+	return c.call(ctx, http.MethodGet, path, nil, out)
+}
+
+// query runs a GraphQL query. GitHub can answer part of one and refuse the rest,
+// so out may be filled in even when there is an error.
+func (c *Client) query(ctx context.Context, text string, vars map[string]any, out any) error {
+	body, err := json.Marshal(map[string]any{"query": text, "variables": vars})
+	if err != nil {
+		return err
+	}
+	reply := struct {
+		Data   any
+		Errors []struct{ Type, Message string }
+	}{Data: out}
+	if err := c.call(ctx, http.MethodPost, "/graphql", body, &reply); err != nil {
+		return err
+	}
+	if len(reply.Errors) == 0 {
+		return nil
+	}
+	if reply.Errors[0].Type == "NOT_FOUND" {
+		return ErrNoAccess
+	}
+	return errors.New("GitHub refused the request: " + reply.Errors[0].Message)
+}
+
+func (c *Client) call(ctx context.Context, method, path string, body []byte, out any) error {
 	token, err := c.token(ctx, "")
 	if err != nil {
 		return err
 	}
-	status, err := c.get(ctx, token, path, out)
+	status, err := c.request(ctx, method, token, path, body, out)
 	if status != http.StatusUnauthorized {
 		return err
 	}
 	if token, err = c.token(ctx, token); err != nil {
 		return err
 	}
-	_, err = c.get(ctx, token, path, out)
+	_, err = c.request(ctx, method, token, path, body, out)
 	return err
 }
 
-func (c *Client) get(ctx context.Context, token, path string, out any) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.APIURL+path, nil)
+func (c *Client) request(ctx context.Context, method, token, path string, body []byte, out any) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.APIURL+path, bytes.NewReader(body))
 	if err != nil {
 		return 0, err
 	}

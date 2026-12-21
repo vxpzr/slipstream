@@ -19,6 +19,7 @@ func main() {
 	}
 	repos := NewRepoService(initial)
 	accounts := NewAccountService()
+	pulls := &PullService{repos: repos, github: accounts.github}
 
 	app := application.New(application.Options{
 		Name:        "Slipstream",
@@ -26,6 +27,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(repos),
 			application.NewService(accounts),
+			application.NewService(pulls),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -34,7 +36,7 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
-	repos.app, accounts.app = app, app
+	repos.app, accounts.app, pulls.app = app, app, app
 
 	// Match the page behind it, so the window does not flash as it opens.
 	background := application.NewRGB(255, 255, 255)

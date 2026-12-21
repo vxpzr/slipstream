@@ -66,12 +66,13 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 
 | Ready | Coming next |
 |---|---|
-| View changes and commit them | Review and merge pull requests |
+| View changes and commit them | Comment on, approve and merge pull requests |
 | Undo a commit | One inbox for all your repositories |
 | Browse history | Commit single lines, discard and stash |
 | Create and switch branches | Merge, rebase and clone |
 | Fetch, pull, push and publish | Syntax highlighting |
 | Sign in to GitHub | |
+| Read pull requests, their checks and changes | |
 | Dark and light themes | |
 
 ## Common problems

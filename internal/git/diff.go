@@ -90,6 +90,9 @@ func (f File) paths() []string {
 	return []string{f.Path}
 }
 
+// ParsePatch reads the hunks of a patch that came from somewhere else, such as GitHub.
+func ParsePatch(patch string) *Diff { return parseDiff(result{out: patch}) }
+
 func parseDiff(res result) *Diff {
 	d := &Diff{Lines: []DiffLine{}, Truncated: res.truncated}
 	var oldNo, newNo int

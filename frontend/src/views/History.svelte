@@ -7,6 +7,7 @@
   import Swap from '../lib/Swap.svelte'
   import { appear } from '../lib/motion'
   import { store } from '../lib/store.svelte'
+  import { ago } from '../lib/time'
 
   const items = $derived(store.commits.map((commit) => ({ key: commit.hash, height: 54, commit })))
   const files = $derived(store.commitFiles?.files.map((file) => ({ key: `${store.commitFiles!.hash}:${file.path}`, height: 30, file })) ?? [])
@@ -34,14 +35,6 @@
     if (!expanded) scroller?.scrollTo({ top: 0 })
   }
 
-  const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-  function ago(seconds: number) {
-    const s = seconds - Date.now() / 1000
-    for (const [unit, size] of [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]] as const) {
-      if (Math.abs(s) >= size) return relative.format(Math.trunc(s / size), unit)
-    }
-    return 'just now'
-  }
   const refName = (ref: string) => ref.replace(/^HEAD -> /, '').replace(/^tag: /, '')
 </script>
 

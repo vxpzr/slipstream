@@ -137,7 +137,7 @@ func (c *Client) FinishSignIn(ctx context.Context, code *DeviceCode) (*User, err
 }
 
 func (c *Client) accept(ctx context.Context, creds *Credentials) (*User, error) {
-	if _, err := c.get(ctx, creds.AccessToken, "/user", &creds.User); err != nil {
+	if _, err := c.request(ctx, http.MethodGet, creds.AccessToken, "/user", nil, &creds.User); err != nil {
 		return nil, err
 	}
 	c.mu.Lock()
