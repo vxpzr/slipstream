@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Slipstream
+Comment=A fast, modern Git and GitHub client
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/slipstream.exe %u
+Terminal=false
+Type=Application
+Icon=slipstream.exe
+Categories=Utility;
+StartupWMClass=slipstream.exe
+
+ 
