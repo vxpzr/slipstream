@@ -1,21 +1,22 @@
 <script lang="ts">
+  import { keys } from './keys.svelte'
   import { appear, grow } from './motion'
   import Picker, { type Choice } from './Picker.svelte'
   import { store } from './store.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  const onclose = () => store.togglePalette()
 
   const choices = $derived.by<Choice[]>(() => {
-    const go = (view: typeof store.view, label: string, key: string): Choice =>
-      ({ key: `go-${view}`, label: `Go to ${label}`, hint: `Ctrl+${key}`, icon: view, run: () => (store.view = view) })
+    const go = (view: typeof store.view, label: string): Choice =>
+      ({ key: `go-${view}`, label: `Go to ${label}`, hint: keys.label(view), icon: view, run: () => (store.view = view) })
     return [
-      go('inbox', 'Inbox', '1'), go('changes', 'Changes', '2'), go('history', 'History', '3'), go('pulls', 'Pull requests', '4'),
+      go('inbox', 'Inbox'), go('changes', 'Changes'), go('history', 'History'), go('pulls', 'Pull requests'), go('settings', 'Settings'),
       ...(store.status?.hasRemote ? [
-        { key: 'fetch', label: 'Fetch from remote', icon: 'fetch', run: () => void store.runSync('fetch') },
-        { key: 'pull', label: 'Pull', icon: 'pull', run: () => void store.runSync('pull') },
-        { key: 'push', label: 'Push', icon: 'push', run: () => void store.runSync('push') },
+        { key: 'fetch', label: 'Fetch from remote', hint: keys.label('fetch'), icon: 'fetch', run: () => void store.runSync('fetch') },
+        { key: 'pull', label: 'Pull', hint: keys.label('pull'), icon: 'pull', run: () => void store.runSync('pull') },
+        { key: 'push', label: 'Push', hint: keys.label('push'), icon: 'push', run: () => void store.runSync('push') },
       ] satisfies Choice[] : []),
-      { key: 'open', label: 'Open a repository…', hint: 'Ctrl+O', icon: 'folder', run: () => void store.pickRepo() },
+      { key: 'open', label: 'Open a repository…', hint: keys.label('open'), icon: 'folder', run: () => void store.pickRepo() },
       store.account
         ? { key: 'sign-out', label: 'Sign out of GitHub', hint: store.account.login, icon: 'user', run: () => void store.signOut() }
         : { key: 'sign-in', label: 'Sign in to GitHub', icon: 'user', run: () => (store.signingIn = true) },

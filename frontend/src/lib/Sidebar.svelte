@@ -12,6 +12,7 @@
     { view: 'history', label: 'History' },
     { view: 'pulls', label: 'Pull requests' },
   ]
+  const at = $derived(nav.findIndex((n) => n.view === store.view))
   const changed = $derived(new Set(store.files().map((f) => f.path)).size)
   // Alphabetical, so a repository never moves out from under the pointer.
   const repos = $derived([...store.recents].sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path)))
@@ -19,7 +20,7 @@
 
 <nav aria-label="Main" class={{ mac: isMac }}>
   <div class="views">
-    <div class="highlight" style:transform="translateY({nav.findIndex((n) => n.view === store.view) * 36}px)"></div>
+    <div class={['highlight', { off: at < 0 }]} style:transform="translateY({Math.max(at, 0) * 36}px)"></div>
     {#each nav as { view, label }}
       <button class={["item", { on: store.view === view }]} aria-current={store.view === view ? 'page' : undefined}
         onclick={() => (store.view = view)}>
@@ -47,7 +48,8 @@
   nav > * { --wails-draggable: no-drag; }
   .mac { padding-top: 48px; }
   .views { position: relative; }
-  .highlight { position: absolute; inset: 0 0 auto; height: 36px; border-radius: 8px; background: var(--accent-soft); transition: transform var(--move) var(--ease); }
+  .highlight { position: absolute; inset: 0 0 auto; height: 36px; border-radius: 8px; background: var(--accent-soft); transition: transform var(--move) var(--ease), opacity var(--move); }
+  .off { opacity: 0; }
   .item { position: relative; width: 100%; height: 36px; padding: 0 11px; display: flex; align-items: center; gap: 10px; border-radius: 8px; color: var(--muted); text-align: left; transition: color var(--quick), background var(--quick); }
   .item:hover, .on { color: var(--text); }
   .count { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }

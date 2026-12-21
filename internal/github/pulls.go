@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/vxpzr/slipstream/internal/git"
@@ -48,6 +49,18 @@ type PullDetail struct {
 	Events    []Event   `json:"events"`
 	// Partial means that there is more conversation or checks than was fetched.
 	Partial bool `json:"partial"`
+
+	HeadSHA string `json:"headSha"` // the commit being looked at
+	Mine    bool   `json:"mine"`
+	Merge   Merge  `json:"merge"`
+}
+
+// Merge is whether and how the signed-in user can merge a pull request.
+type Merge struct {
+	Allowed bool     `json:"allowed"` // the user may write to the repository
+	State   string   `json:"state"`   // ready, unstable, blocked, behind, conflicts, draft or checking
+	Methods []string `json:"methods"` // merge, squash and rebase, where the repository allows them
+	Default string   `json:"default"`
 }
 
 type Check struct {
@@ -217,9 +230,10 @@ func (c *Client) Pulls(ctx context.Context, repo git.Slug, closed bool, after st
 
 const detailQuery = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
+    viewerPermission mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed viewerDefaultMergeMethod
     pullRequest(number: $number) {
       ` + pullFields + `
-      url bodyHTML createdAt additions deletions changedFiles mergeable baseRefName headRefName
+      url bodyHTML createdAt additions deletions changedFiles mergeable mergeStateStatus baseRefName headRefName headRefOid viewerDidAuthor
       headRepositoryOwner { login }
       commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) {
         totalCount
@@ -241,8 +255,16 @@ const detailQuery = `query($owner: String!, $name: String!, $number: Int!) {
 func (c *Client) Pull(ctx context.Context, repo git.Slug, number int) (*PullDetail, error) {
 	var data struct {
 		Repository *struct {
-			PullRequest *struct {
+			ViewerPermission         string
+			MergeCommitAllowed       bool
+			SquashMergeAllowed       bool
+			RebaseMergeAllowed       bool
+			ViewerDefaultMergeMethod string
+			PullRequest              *struct {
 				pullNode
+				MergeStateStatus         string
+				HeadRefOid               string
+				ViewerDidAuthor          bool
 				URL                      string
 				BodyHTML                 string
 				CreatedAt                time.Time
@@ -288,6 +310,22 @@ func (c *Client) Pull(ctx context.Context, repo git.Slug, number int) (*PullDeta
 		Added: n.Additions, Deleted: n.Deletions, Files: n.ChangedFiles, Conflicts: n.Mergeable == "CONFLICTING",
 		CheckRuns: []Check{}, Events: []Event{},
 		Partial: n.Comments.TotalCount > len(n.Comments.Nodes) || n.Reviews.TotalCount > len(n.Reviews.Nodes),
+	}
+	d.HeadSHA, d.Mine = n.HeadRefOid, n.ViewerDidAuthor
+	r := data.Repository
+	d.Merge = Merge{
+		Allowed: slices.Contains([]string{"ADMIN", "MAINTAIN", "WRITE"}, r.ViewerPermission),
+		State:   mergeState(n.MergeStateStatus, n.Mergeable),
+		Methods: []string{},
+		Default: strings.ToLower(r.ViewerDefaultMergeMethod),
+	}
+	for _, m := range []struct {
+		name string
+		ok   bool
+	}{{"merge", r.MergeCommitAllowed}, {"squash", r.SquashMergeAllowed}, {"rebase", r.RebaseMergeAllowed}} {
+		if m.ok {
+			d.Merge.Methods = append(d.Merge.Methods, m.name)
+		}
 	}
 	if o := n.HeadRepositoryOwner; o != nil && o.Login != repo.Owner {
 		d.Head = o.Login + ":" + d.Head

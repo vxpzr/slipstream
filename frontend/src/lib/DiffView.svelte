@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { settings } from './settings.svelte'
   import type { Diff } from './store.svelte'
 
   let { diff }: { diff: Diff } = $props()
 
   const kinds: Record<string, string> = { '+': 'add', '-': 'del', '@': 'hunk', '\\': 'note' }
-  const LINE = 20
+  const LINE = $derived(settings.lineHeight)
   const OVERSCAN = 12
   let top = $state(0)
   let height = $state(0)
@@ -13,7 +14,7 @@
   const from = $derived(Math.max(0, Math.floor(top / LINE) - OVERSCAN))
   const shown = $derived(lines.slice(from, Math.ceil((top + height) / LINE) + OVERSCAN))
   // Sized from every line, so the horizontal scrollbar does not jump about while scrolling.
-  const widest = $derived(lines.reduce((n, l) => Math.max(n, l.t.length + 3 * (l.t.split('\t').length - 1)), 0))
+  const widest = $derived(lines.reduce((n, l) => Math.max(n, l.t.length + (settings.values.tabSize - 1) * (l.t.split('\t').length - 1)), 0))
   const digits = $derived(String(lines.reduce((n, l) => Math.max(n, l.o, l.n), 0)).length)
 </script>
 
@@ -41,9 +42,9 @@
 {/if}
 
 <style>
-  .scroll { height: 100%; overflow: auto; outline: none; font: 12px/20px var(--mono); }
+  .scroll { height: 100%; overflow: auto; outline: none; font: var(--code-size)/var(--code-line) var(--mono); font-variant-ligatures: var(--ligatures); }
   .window { will-change: transform; }
-  .line { display: flex; height: 20px; white-space: pre; tab-size: 4; }
+  .line { display: flex; height: var(--code-line); white-space: pre; tab-size: var(--tab); }
   .num { flex: none; width: var(--num); padding-right: 1ch; text-align: right; color: var(--muted); opacity: 0.65; }
   .sign { flex: none; width: 3ch; text-align: center; color: var(--muted); }
   .text { user-select: text; cursor: text; padding-right: 2ch; }

@@ -27,6 +27,7 @@ type RepoService struct {
 	mu      sync.Mutex
 	open    map[string]*git.Repo
 	recents []RepoInfo
+	reopen  func() bool // whether to open the last repository at launch
 }
 
 type RepoInfo struct {
@@ -34,9 +35,9 @@ type RepoInfo struct {
 	Name string `json:"name"`
 }
 
-func NewRepoService(initial string) *RepoService {
-	s := &RepoService{initial: initial, open: map[string]*git.Repo{}, recents: []RepoInfo{}}
-	if data, err := os.ReadFile(recentsFile()); err == nil {
+func NewRepoService(initial string, reopen func() bool) *RepoService {
+	s := &RepoService{initial: initial, reopen: reopen, open: map[string]*git.Repo{}, recents: []RepoInfo{}}
+	if data, err := os.ReadFile(configFile("recents.json")); err == nil {
 		if err := json.Unmarshal(data, &s.recents); err != nil {
 			log.Printf("ignoring unreadable recent repositories: %v", err)
 			s.recents = []RepoInfo{}
@@ -45,23 +46,14 @@ func NewRepoService(initial string) *RepoService {
 	return s
 }
 
-func recentsFile() string {
-	dir := os.Getenv("SLIPSTREAM_CONFIG_DIR")
-	if dir == "" {
-		base, err := os.UserConfigDir()
-		if err != nil {
-			base = os.TempDir()
-		}
-		dir = filepath.Join(base, "Slipstream")
-	}
-	return filepath.Join(dir, "recents.json")
-}
-
 // InitialRepo is the repository to show at launch: the one named on the command
 // line, or else the last one used. It is nil when there is neither.
 func (s *RepoService) InitialRepo(ctx context.Context) (*RepoInfo, error) {
 	if s.initial != "" {
 		return s.OpenRepo(ctx, s.initial)
+	}
+	if !s.reopen() {
+		return nil, nil
 	}
 	for _, r := range s.Recents() {
 		if info, err := s.OpenRepo(ctx, r.Path); err == nil {
@@ -98,17 +90,7 @@ func (s *RepoService) OpenRepo(ctx context.Context, dir string) (*RepoInfo, erro
 	return &info, nil
 }
 
-func (s *RepoService) saveRecents() error {
-	data, err := json.MarshalIndent(s.recents, "", "  ")
-	if err != nil {
-		return err
-	}
-	file := recentsFile()
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(file, data, 0o600)
-}
+func (s *RepoService) saveRecents() error { return saveConfig("recents.json", s.recents) }
 
 // PickRepo shows the system folder picker. It returns nil if the user cancels.
 func (s *RepoService) PickRepo(ctx context.Context) (*RepoInfo, error) {

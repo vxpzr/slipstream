@@ -5,7 +5,6 @@ import type { TransitionConfig } from 'svelte/transition'
 export const QUICK = 110
 export const MOVE = 200
 
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 let rapid = false
 
 /** While a key is held down, crossfades would lag behind the user, so skip them. */
@@ -14,7 +13,7 @@ export function setRapid(on: boolean) {
 }
 
 export function ms(duration: number): number {
-  return reduced.matches || rapid ? 0 : duration
+  return rapid || document.documentElement.dataset.motion === 'reduced' ? 0 : duration
 }
 
 export function appear(_: Element, { duration = QUICK } = {}): TransitionConfig {

@@ -1,8 +1,10 @@
 <!-- One pull request: its conversation and checks, or the files it changes. -->
 <script lang="ts">
+  import { tick } from 'svelte'
   import { slide } from 'svelte/transition'
   import { PullService } from '../../bindings/github.com/vxpzr/slipstream'
   import Avatar from './Avatar.svelte'
+  import Composer from './Composer.svelte'
   import DiffPane from './DiffPane.svelte'
   import FileRow from './FileRow.svelte'
   import Icon from './Icon.svelte'
@@ -10,7 +12,7 @@
   import Prose from './Prose.svelte'
   import Swap from './Swap.svelte'
   import Tabs from './Tabs.svelte'
-  import { MOVE, ms } from './motion'
+  import { MOVE, appear, ms } from './motion'
   import { pulls } from './pulls.svelte'
   import { store } from './store.svelte'
   import { ago } from './time'
@@ -24,6 +26,23 @@
   const fileItems = $derived((files?.files ?? []).map((file) => ({ key: file.path, height: 30, file })))
   const file = $derived(files?.files?.find((f) => f.path === pulls.file[number]))
   let showChecks = $state(false)
+  let composer = $state<ReturnType<typeof Composer> | null>(null)
+
+  const blocked: Record<string, string> = {
+    blocked: "This can't merge yet. It still needs a review or a check that the repository requires.",
+    behind: 'This branch has to be brought up to date with its base before it can merge.',
+    conflicts: 'This branch has conflicts that need fixing before it can merge.',
+    draft: 'This is a draft, so it can\'t merge yet.',
+    checking: 'GitHub is checking whether this can merge.',
+  }
+  const live = $derived(pull?.state === 'open' || pull?.state === 'draft')
+  const problem = $derived(live && detail ? (blocked[detail.merge.state] ?? '') : '')
+
+  async function review() {
+    pulls.tab = 'conversation'
+    await tick()
+    composer?.focus()
+  }
 
   const states: Record<string, string> = { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' }
   const kinds: Record<string, string> = {
@@ -53,7 +72,15 @@
     <header>
       <div class="heading">
         <h1>{pull.title} <span class="muted">#{pull.number}</span></h1>
-        {#if detail}<button class="btn" onclick={() => open(detail.url)}>Open on GitHub</button>{/if}
+        {#if detail}
+          <div class="actions">
+            <button class="btn" onclick={() => open(detail.url)}>Open on GitHub</button>
+            <button class="btn" onclick={review}>{live && !detail.mine ? 'Review' : 'Comment'}</button>
+            {#if live && detail.merge.allowed}
+              <button class="btn primary" disabled={!!problem || pulls.busy} title={problem} onclick={() => (pulls.merging = number)}>Merge</button>
+            {/if}
+          </div>
+        {/if}
       </div>
       <div class="facts muted">
         <span class="pill {pull.state}">{states[pull.state]}</span>
@@ -93,7 +120,7 @@
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div class="scroll" role="region" aria-label="Conversation" tabindex="0">
               <div class="column">
-                {#if detail.conflicts}<div class="notice">This branch has conflicts with <code>{detail.base}</code>.</div>{/if}
+                {#if problem && (detail.merge.allowed || detail.conflicts)}<div class="notice" transition:appear>{problem}</div>{/if}
                 {#if checkText}
                   <div class="card">
                     <button class="checks" aria-expanded={showChecks} onclick={() => (showChecks = !showChecks)}>
@@ -117,7 +144,7 @@
                 </article>
                 {#if detail.partial}<div class="notice">Some older comments or checks aren't shown. Open it on GitHub to see everything.</div>{/if}
                 {#each detail.events ?? [] as e, i (i)}
-                  <article class="card">
+                  <article class="card" in:appear={{ duration: MOVE }}>
                     <div class="who"><Avatar login={e.author.login} src={e.author.avatar} /><strong>{e.author.login}</strong><span class={['muted', e.kind]}>{kinds[e.kind]}</span><span class="muted">{ago(String(e.time))}</span></div>
                     {#if e.body}<Prose html={e.body} />{/if}
                     {#each e.comments ?? [] as c, j (j)}
@@ -128,6 +155,7 @@
                     {/each}
                   </article>
                 {/each}
+                <Composer bind:this={composer} {number} canReview={live && !detail.mine} />
               </div>
             </div>
           {:else if error}{@render failed()}
@@ -142,6 +170,7 @@
   .view { height: 100%; display: flex; flex-direction: column; }
   header { flex: none; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
   .heading { display: flex; align-items: flex-start; gap: 16px; min-height: 32px; }
+  .actions { flex: none; display: flex; gap: 8px; }
   h1 { flex: 1; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; user-select: text; }
   h1 .muted { font-weight: 400; }
   .facts { display: flex; align-items: center; gap: 10px; height: 24px; margin: 4px 0 12px; }

@@ -1,5 +1,7 @@
 import { mount } from 'svelte'
 import './app.css'
 import App from './App.svelte'
+import { settings } from './lib/settings.svelte'
 
-mount(App, { target: document.getElementById('app')! })
+// Settings first, so the app never appears in the wrong colours.
+void settings.load().then(() => mount(App, { target: document.getElementById('app')! }))

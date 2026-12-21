@@ -3,6 +3,7 @@ package github
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -249,6 +250,22 @@ func (c *Client) request(ctx context.Context, method, token, path string, body [
 	return c.send(req, out)
 }
 
+// reasons gives the specific problems GitHub lists, which come as text or as objects.
+func reasons(list []json.RawMessage) string {
+	var out []string
+	for _, raw := range list {
+		var text string
+		var object struct{ Message string }
+		if json.Unmarshal(raw, &text) != nil && json.Unmarshal(raw, &object) == nil {
+			text = object.Message
+		}
+		if text != "" {
+			out = append(out, text)
+		}
+	}
+	return strings.Join(out, ". ")
+}
+
 func (c *Client) send(req *http.Request, out any) (int, error) {
 	req.Header.Set("User-Agent", "Slipstream")
 	res, err := c.HTTP.Do(req)
@@ -264,7 +281,10 @@ func (c *Client) send(req *http.Request, out any) (int, error) {
 		return res.StatusCode, errors.New("The connection to GitHub was interrupted.")
 	}
 	if res.StatusCode >= 300 {
-		var problem struct{ Message, Error string }
+		var problem struct {
+			Message, Error string
+			Errors         []json.RawMessage
+		}
 		_ = json.Unmarshal(body, &problem)
 		if problem.Error != "" && res.StatusCode < 500 {
 			// The sign-in pages explain what went wrong in the reply itself.
@@ -273,7 +293,7 @@ func (c *Client) send(req *http.Request, out any) (int, error) {
 		if problem.Message == "" {
 			problem.Message = strings.ToLower(http.StatusText(res.StatusCode))
 		}
-		return res.StatusCode, fmt.Errorf("GitHub refused the request (%d): %s", res.StatusCode, problem.Message)
+		return res.StatusCode, fmt.Errorf("GitHub refused the request (%d): %s", res.StatusCode, cmp.Or(reasons(problem.Errors), problem.Message))
 	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return res.StatusCode, errors.New("GitHub sent a reply that Slipstream could not read.")

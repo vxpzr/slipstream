@@ -6,6 +6,8 @@ import { store } from './store.svelte'
 export type { Pull, PullDetail, PullFiles }
 export type Filter = 'open' | 'closed'
 export type Tab = 'conversation' | 'files'
+export type Verdict = 'comment' | 'approve' | 'changes'
+export type Draft = { text: string; verdict: Verdict }
 type List = { pulls: Pull[]; total: number; next: string }
 
 const STALE_MS = 30_000
@@ -30,6 +32,11 @@ class Pulls {
   /** The open file in each pull request. */
   file = $state.raw<Record<number, string>>({})
 
+  /** Unsent words. These outlive a change of repository, so nothing typed is lost. */
+  drafts = $state.raw<Record<string, Draft>>({})
+  busy = $state(false)
+  merging = $state<number | null>(null)
+
   #key = ''
   #session = 0 // changes with the repository or account, so late answers are dropped
   #listId = 0
@@ -50,7 +57,7 @@ class Pulls {
     this.lists = {}
     this.listError = ''
     this.loading = false
-    this.selected = null
+    this.selected = this.merging = null
     this.known = {}
     this.details = {}
     this.files = {}
@@ -145,32 +152,93 @@ class Pulls {
     void this.refresh()
   }
 
-  async select(number: number) {
+  select(number: number) {
+    return this.#load(number, SETTLE_MS)
+  }
+
+  async #load(number: number, wait: number, tries = 0) {
     const slug = this.slug
     if (!slug) return
     const id = ++this.#selectId
     this.selected = number
     // Skip the ones passed over while an arrow key is held down.
-    await new Promise((done) => setTimeout(done, SETTLE_MS))
+    await new Promise((done) => setTimeout(done, wait))
     if (id !== this.#selectId) return
     try {
       const detail = await api.Detail(slug, number)
       if (id !== this.#selectId || !detail) return
       this.details = { ...this.details, [number]: detail }
       if (this.errors[number]) this.errors = { ...this.errors, [number]: '' }
-      const version = String(detail.updated)
-      if (this.#filesFrom[number] === version) return
+      // GitHub may still be working out whether this can merge. Look again shortly.
+      const again = () => {
+        if (detail.state === 'open' && detail.merge.state === 'checking' && tries < 4) void this.#load(number, 2000, tries + 1)
+      }
+      const version = detail.headSha + detail.base
+      if (this.#filesFrom[number] === version) return again()
       const files = await api.Files(slug, number)
       if (id !== this.#selectId || !files) return
       this.#filesFrom[number] = version
       this.files = { ...this.files, [number]: files }
       const list = files.files ?? []
       if (list[0] && !list.some((f) => f.path === this.file[number])) this.selectFile(number, list[0].path)
+      again()
     } catch (e) {
       if (id !== this.#selectId) return
       this.errors = { ...this.errors, [number]: message(e) }
       void this.#checkAccount()
     }
+  }
+
+  #draftKey = (number: number) => `${this.slug?.owner}/${this.slug?.name}#${number}`
+
+  draft(number: number): Draft {
+    return this.drafts[this.#draftKey(number)] ?? { text: '', verdict: 'comment' }
+  }
+
+  setDraft(number: number, change: Partial<Draft>) {
+    this.drafts = { ...this.drafts, [this.#draftKey(number)]: { ...this.draft(number), ...change } }
+  }
+
+  /** Sends the comment or review. A failed one stays in the box. */
+  async send(number: number) {
+    const slug = this.slug
+    const detail = this.details[number]
+    const { text, verdict } = this.draft(number)
+    if (!slug || !detail || this.busy || (verdict !== 'approve' && !text.trim())) return
+    const key = this.#draftKey(number)
+    const done = { comment: 'Comment added', approve: `Approved #${number}`, changes: `Requested changes on #${number}` }[verdict]
+    await this.#act(number, done, async () => {
+      if (verdict === 'comment') await api.Comment(slug, number, text)
+      else await api.Review(slug, number, detail.headSha, verdict, text)
+      const { [key]: _, ...rest } = this.drafts
+      this.drafts = rest
+    })
+  }
+
+  /** Merges exactly the commit that was on screen when the user agreed to it. */
+  async merge(number: number, sha: string, method: string) {
+    const slug = this.slug
+    if (!slug || this.busy) return
+    await this.#act(number, `Merged #${number}`, () => api.Merge(slug, number, sha, method))
+  }
+
+  async #act(number: number, done: string, run: () => PromiseLike<void>) {
+    const session = this.#session
+    this.busy = true
+    try {
+      await run()
+      store.toast(done)
+    } catch (e) {
+      store.fail(e)
+      void this.#checkAccount()
+    } finally {
+      this.busy = false
+      this.merging = null
+    }
+    // Look again either way: a lost connection can hide that it worked.
+    if (session !== this.#session) return
+    if (this.selected === number) await this.#load(number, 0)
+    if (session === this.#session) void this.refresh()
   }
 
   selectFile(number: number, path: string) {

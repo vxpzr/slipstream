@@ -58,7 +58,8 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 | `Ctrl` `K` | Search for any command, branch or repository |
 | `Ctrl` `1` to `4` | Switch between Inbox, Changes, History and Pull requests |
 | `Ctrl` `O` | Open a repository |
-| `Ctrl` `Enter` | Commit, while typing your message |
+| `Ctrl` `Enter` | Commit, or send a comment |
+| `Ctrl` `,` | Settings, where you can see and change every shortcut |
 | `↑` `↓` | Move through a list |
 | `Space` | Tick or untick the selected file |
 
@@ -66,13 +67,14 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 
 | Ready | Coming next |
 |---|---|
-| View changes and commit them | Comment on, approve and merge pull requests |
+| View changes and commit them | Comment on single lines of a pull request |
 | Undo a commit | One inbox for all your repositories |
 | Browse history | Commit single lines, discard and stash |
 | Create and switch branches | Merge, rebase and clone |
 | Fetch, pull, push and publish | Syntax highlighting |
 | Sign in to GitHub | |
-| Read pull requests, their checks and changes | |
+| Read, review and merge pull requests | |
+| Settings, with shortcuts you can change | |
 | Dark and light themes | |
 
 ## Common problems

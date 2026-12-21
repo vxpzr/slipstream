@@ -3,6 +3,7 @@
   import FileRow from '../lib/FileRow.svelte'
   import Icon from '../lib/Icon.svelte'
   import MotionList, { type Row } from '../lib/MotionList.svelte'
+  import { keys } from '../lib/keys.svelte'
   import { appear } from '../lib/motion'
   import { store, type File, type Group } from '../lib/store.svelte'
 
@@ -36,12 +37,6 @@
       : staged.length ? `Commit ${staged.length} ${staged.length === 1 ? 'file' : 'files'} to ${store.status?.branch || 'HEAD'}`
         : 'Stage files to commit',
   )
-  function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault()
-      void store.commitStaged()
-    }
-  }
 </script>
 
 <div class="view">
@@ -72,9 +67,9 @@
       </MotionList>
     </div>
     <form onsubmit={(e) => { e.preventDefault(); void store.commitStaged() }}>
-      <input class="field" placeholder="Summary" aria-label="Commit summary" bind:value={store.summary} {onkeydown} />
-      <textarea class="field" rows="3" placeholder="Description (optional)" aria-label="Commit description" bind:value={store.body} {onkeydown}></textarea>
-      <button class="btn primary" disabled={store.committing || !staged.length || !store.summary.trim()}><span class="truncate">{hint}</span></button>
+      <input class="field" placeholder="Summary" aria-label="Commit summary" bind:value={store.summary} />
+      <textarea class="field" rows="3" placeholder="Description (optional)" aria-label="Commit description" bind:value={store.body}></textarea>
+      <button class="btn primary" title={keys.label('submit')} disabled={store.committing || !staged.length || !store.summary.trim()}><span class="truncate">{hint}</span></button>
     </form>
   </section>
   <section class="detail"><DiffPane loaded={store.diff} empty={items.length ? 'Pick a file to see its changes' : ''} /></section>

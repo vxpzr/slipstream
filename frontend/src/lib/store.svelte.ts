@@ -2,8 +2,10 @@ import { AccountService, RepoService as api } from '../../bindings/github.com/vx
 import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Branch, Commit, Diff, File, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
+import { settings } from './settings.svelte'
+
 export type { Branch, Commit, Diff, File, RepoInfo, Status }
-export type View = 'inbox' | 'changes' | 'history' | 'pulls'
+export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'settings'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
 export type Toast = { id: number; text: string; error: boolean; action?: { label: string; run: () => void } }
@@ -38,10 +40,14 @@ class Store {
 
   account = $state.raw<Account | null>(null)
   signingIn = $state(false)
+  palette = $state(false)
 
   syncing = $state(false)
   toasts = $state.raw<Toast[]>([])
 
+  #returnTo: HTMLElement | null = null
+  #fetching: Promise<unknown> = Promise.resolve()
+  #fetchedAt = new Map<string, number>()
   #toastId = 0
   #refreshId = 0
   #commitId = 0
@@ -63,6 +69,7 @@ class Store {
     setInterval(() => {
       if (document.visibilityState === 'visible' && document.hasFocus()) void this.refresh()
     }, POLL_MS)
+    setInterval(() => void this.#fetchQuietly(), 30_000)
     window.addEventListener('focus', () => void this.refresh())
   }
 
@@ -339,7 +346,9 @@ class Store {
     const repo = this.repo
     if (!repo || this.syncing) return
     this.syncing = true
+    this.#fetchedAt.set(repo.path, Date.now())
     try {
+      await this.#fetching
       await { fetch: api.Fetch, pull: api.Pull, push: api.Push }[action](repo.path)
     } catch (e) {
       this.fail(e)
@@ -347,6 +356,24 @@ class Store {
       this.syncing = false
     }
     await this.refresh()
+  }
+
+  /** Fetches on the schedule in Settings. Failing is fine: there is always a next time. */
+  async #fetchQuietly() {
+    const repo = this.repo
+    const every = settings.values.autoFetch * 60_000
+    if (!repo || !every || this.syncing || !this.status?.hasRemote || !navigator.onLine) return
+    if (Date.now() - (this.#fetchedAt.get(repo.path) ?? 0) < every) return
+    this.#fetchedAt.set(repo.path, Date.now())
+    this.#fetching = Promise.resolve(api.Fetch(repo.path)).catch((e) => console.warn(e))
+    await this.#fetching
+    await this.refresh()
+  }
+
+  togglePalette() {
+    if (!this.palette) this.#returnTo = document.activeElement as HTMLElement | null
+    else this.#returnTo?.focus()
+    this.palette = !this.palette
   }
 
   // --- GitHub account

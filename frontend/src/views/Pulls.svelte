@@ -119,5 +119,4 @@
   /* Quick answers should not flash a loading message. */
   .waiting { animation: late 200ms 300ms both; }
   @keyframes late { from { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .busy :global(svg) { animation: none; } }
 </style>

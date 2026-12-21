@@ -35,6 +35,18 @@ func (s *PullService) Files(ctx context.Context, repo git.Slug, number int) (*gi
 	return s.github.PullFiles(ctx, repo, number)
 }
 
+func (s *PullService) Comment(ctx context.Context, repo git.Slug, number int, body string) error {
+	return s.github.Comment(ctx, repo, number, body)
+}
+
+func (s *PullService) Review(ctx context.Context, repo git.Slug, number int, sha, verdict, body string) error {
+	return s.github.Review(ctx, repo, number, sha, verdict, body)
+}
+
+func (s *PullService) Merge(ctx context.Context, repo git.Slug, number int, sha, method string) error {
+	return s.github.Merge(ctx, repo, number, sha, method)
+}
+
 // OpenLink opens a web page in the user's browser. Links come from other people's
 // comments, so nothing that could start a program is allowed.
 func (s *PullService) OpenLink(link string) error {

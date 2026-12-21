@@ -17,7 +17,8 @@ func main() {
 	if len(os.Args) > 1 {
 		initial = os.Args[1]
 	}
-	repos := NewRepoService(initial)
+	settings := NewSettingsService()
+	repos := NewRepoService(initial, func() bool { return settings.Get().ReopenLast })
 	accounts := NewAccountService()
 	pulls := &PullService{repos: repos, github: accounts.github}
 
@@ -28,6 +29,7 @@ func main() {
 			application.NewService(repos),
 			application.NewService(accounts),
 			application.NewService(pulls),
+			application.NewService(settings),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -40,7 +42,7 @@ func main() {
 
 	// Match the page behind it, so the window does not flash as it opens.
 	background := application.NewRGB(255, 255, 255)
-	if app.Env.IsDarkMode() {
+	if theme := settings.Get().Theme; theme == "dark" || (theme != "light" && app.Env.IsDarkMode()) {
 		background = application.NewRGB(27, 27, 27)
 	}
 

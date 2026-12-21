@@ -3,10 +3,9 @@
   import Menu from './Menu.svelte'
   import Picker, { type Choice } from './Picker.svelte'
   import Swap from './Swap.svelte'
+  import { keys } from './keys.svelte'
   import { store } from './store.svelte'
   import { isMac } from './WindowControls.svelte'
-
-  let { onpalette }: { onpalette: () => void } = $props()
 
   const repoChoices = $derived<Choice[]>([
     ...store.recents.map((r): Choice => ({ key: r.path, label: r.name, hint: r.path, icon: 'repo', current: r.path === store.repo?.path, run: () => void store.openRepo(r.path) })),
@@ -35,7 +34,7 @@
     {#snippet children(close)}<Picker choices={branchChoices} placeholder="Find or create a branch" extra={create} onpick={close} />{/snippet}
   </Menu>
   {#if store.status?.operation}<span class="operation">{store.status.operation} in progress</span>{/if}
-  <button class="palette muted" onclick={onpalette}>Search commands<kbd>Ctrl K</kbd></button>
+  <button class="palette muted" onclick={() => store.togglePalette()}>Search commands{#if keys.label('palette')}<kbd>{keys.label('palette')}</kbd>{/if}</button>
   <button class={['btn', 'sync', { primary: sync.enabled && sync.label !== 'Fetch', busy: store.syncing }]}
     disabled={!sync.enabled || store.syncing} onclick={() => store.runSync(sync.action)}>
     <Swap value={face} id={(f) => f.label} y={6}>
@@ -60,5 +59,5 @@
   .face { height: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; }
   .busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 40%; background: currentColor; animation: run 1.1s ease-in-out infinite alternate; }
   @keyframes run { to { transform: translateX(150%); } }
-  @media (prefers-reduced-motion: reduce) { .busy::after { animation: none; width: 100%; opacity: 0.5; } }
+  :global([data-motion="reduced"]) .busy::after { width: 100%; opacity: 0.5; }
 </style>

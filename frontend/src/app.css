@@ -25,30 +25,30 @@
   --mono: "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --bg: #ffffff;
-    --panel: #f5f4f2;
-    --raised: #ffffff;
-    --line: #e0deda;
-    --text: #23211e;
-    --muted: #69655f;
-    --accent: #655e53;
-    --accent-soft: rgb(101 94 83 / 0.13);
-    --on-accent: #ffffff;
-    --add: #18794e;
-    --add-bg: rgb(30 160 95 / 0.12);
-    --del: #c2352b;
-    --del-bg: rgb(215 60 50 / 0.1);
-    --warn: #8f5f00;
-    --shadow: 0 12px 32px rgb(20 30 45 / 0.18);
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #f5f4f2;
+  --raised: #ffffff;
+  --line: #e0deda;
+  --text: #23211e;
+  --muted: #69655f;
+  --accent: #655e53;
+  --accent-soft: rgb(101 94 83 / 0.13);
+  --on-accent: #ffffff;
+  --add: #18794e;
+  --add-bg: rgb(30 160 95 / 0.12);
+  --del: #c2352b;
+  --del-bg: rgb(215 60 50 / 0.1);
+  --warn: #8f5f00;
+  --shadow: 0 12px 32px rgb(20 30 45 / 0.18);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root { --quick: 0ms; --move: 0ms; }
-}
+:root[data-motion="reduced"] { --quick: 0ms; --move: 0ms; }
+:root[data-motion="reduced"] :is(*, ::before, ::after) { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+
+/* Until the theme is known, show the window's own colour, which already matches it. */
+:root:not([data-theme]) body { background: transparent; }
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
