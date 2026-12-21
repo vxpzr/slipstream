@@ -1,26 +1,99 @@
-# Slipstream
+<p align="center">
+  <img src="build/appicon.png" width="112" alt="Slipstream icon">
+</p>
 
-A fast, modern Git and GitHub client for the desktop. Built with Go, [Wails v3](https://v3.wails.io) and Svelte.
+<h1 align="center">Slipstream</h1>
 
-> Early development. "Slipstream" is a working name.
+<p align="center">A fast, calm Git app for your desktop.</p>
 
-## Goals
+![Slipstream showing a list of changed files and a diff](docs/screenshot.png)
 
-- **Calm layout.** Inbox, Changes, History and Pull requests. Pick on the left, see it on the right.
-- **Fast.** Virtualised lists and diffs, and an interface that never waits on Git or the network.
-- **Smooth.** Every change of state moves, every animation can be interrupted, and reduced motion is respected.
-- **Complete.** Match what people rely on in GitHub Desktop, then add full pull request reviews and one inbox for every repo.
+> **Early version.** Everyday Git works. GitHub features, such as pull requests, are still being built.
 
-## Develop
+## Get started
 
-You need Go, Node.js, Git and the Wails v3 CLI:
+There is no installer yet, so you build the app yourself. It takes four steps.
 
-    go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+**1. Install these first**
+
+- [Git](https://git-scm.com/downloads)
+- [Go](https://go.dev/dl/) 1.26 or newer
+- [Node.js](https://nodejs.org/) 24 or newer
+
+**2. Install Wails**, the tool that builds the app
+
+```
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+```
+
+**3. Download and build Slipstream**
+
+```
+git clone https://github.com/vxpzr/slipstream.git
+cd slipstream
+wails3 build
+```
+
+**4. Run it**
+
+The app is in the `bin` folder. On Windows, open `bin\slipstream.exe`.
+
+Slipstream has only been tested on Windows so far. macOS and Linux are planned.
+
+## How to use it
+
+1. Click **Open repository** and choose a folder that uses Git.
+2. In **Changes**, tick the files you want to save.
+3. Write a short summary and click **Commit**.
+4. Click the button in the top right to **Push** your work.
+
+That top right button always shows the next useful step: Fetch, Pull, Push or Publish.
+
+Made a mistake? Click **Undo** in the message that pops up after you commit. It only stays for a few seconds, and it works until you push.
+
+### Shortcuts
+
+| Press | To |
+|---|---|
+| `Ctrl` `K` | Search for any command, branch or repository |
+| `Ctrl` `1` to `4` | Switch between Inbox, Changes, History and Pull requests |
+| `Ctrl` `O` | Open a repository |
+| `Ctrl` `Enter` | Commit, while typing your message |
+| `↑` `↓` | Move through a list |
+| `Space` | Tick or untick the selected file |
+
+## What works
+
+| Ready | Coming next |
+|---|---|
+| View changes and commit them | Sign in to GitHub |
+| Undo a commit | Review and merge pull requests |
+| Browse history | One inbox for all your repositories |
+| Create and switch branches | Commit single lines, discard and stash |
+| Fetch, pull, push and publish | Merge, rebase and clone |
+| Dark and light themes | Syntax highlighting |
+
+## Common problems
+
+**`wails3` is not recognised.** Open a new terminal. If that doesn't help, add Go's `bin` folder to your PATH. On Windows it is usually `C:\Users\<you>\go\bin`.
+
+**"Git was not found."** Install Git, then restart Slipstream.
+
+**Pull says you and the remote both have new commits.** Slipstream can't combine them yet. Run `git pull --no-rebase` in a terminal, then carry on in the app.
+
+## For developers
 
 | Command | What it does |
 |---|---|
-| `wails3 dev` | Run with live reload |
-| `wails3 build` | Build into `bin/` |
-| `go test ./internal/...` | Run the Git engine tests |
+| `wails3 dev` | Runs the app and reloads it as you edit |
+| `go test ./internal/...` | Tests the Git code |
+| `npm run check` | Checks the interface code (run it in `frontend`) |
 
-You can open a repository directly with `slipstream path/to/repo`.
+| Folder | What's inside |
+|---|---|
+| `internal/git` | Everything that talks to Git |
+| `frontend/src` | The interface, written in Svelte |
+| `reposervice.go` | The link between the two |
+| `build` | Icons and packaging |
+
+Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).
