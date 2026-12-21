@@ -25,7 +25,7 @@
             </div>
           {/if}
         </header>
-        <div class="body"><DiffView diff={d.diff} notes={d.id === loaded?.id ? notes : undefined} pick={d.id === loaded?.id ? pick : undefined} /></div>
+        <div class="body"><DiffView diff={d.diff} path={d.path} notes={d.id === loaded?.id ? notes : undefined} pick={d.id === loaded?.id ? pick : undefined} /></div>
       </div>
     {:else}
       <div class="empty">{empty}</div>

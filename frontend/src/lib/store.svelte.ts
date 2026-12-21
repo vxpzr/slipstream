@@ -1,6 +1,6 @@
-import { AccountService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import { AccountService, PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Branch, Commit, Conflict, Diff, DiffLine, File, Outcome, Stash, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
+import type { Branch, Commit, Conflict, Diff, DiffLine, File, Outcome, Slug, Stash, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
 
@@ -39,6 +39,9 @@ class Store {
   combining = $state<null | 'pull' | 'merge' | 'rebase'>(null)
   /** Set before the pull dialog opens. */
   rewrite = $state.raw({ possible: false, others: 0 })
+  /** The repository to fork, and whether that is to finish a push. */
+  forking = $state.raw<{ from: Slug; push: boolean } | null>(null)
+  makingFork = $state(false)
   cloning = $state.raw({ open: false, busy: false })
 
   stashes = $state.raw<Stash[]>([])
@@ -440,11 +443,63 @@ class Store {
     if (await this.#change((repo) => api.Unresolve(repo.path, path))) this.select({ path, group: 'conflicted' })
   }
 
+  // --- Forking
+
+  /** Asks to fork instead of only saying that a push was refused. */
+  async #offerFork(repo: RepoInfo): Promise<boolean> {
+    const from = await PullService.ForkFrom(repo.path).catch(() => null)
+    if (!from || repo !== this.repo) return false
+    this.forking = { from, push: true }
+    return true
+  }
+
+  async askFork() {
+    const repo = this.repo
+    if (!repo) return
+    try {
+      const from = await PullService.ForkFrom(repo.path)
+      if (from && repo === this.repo) this.forking = { from, push: false }
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
+  async fork() {
+    const repo = this.repo
+    const push = this.forking?.push
+    if (!repo || this.makingFork) return
+    this.makingFork = true
+    try {
+      const fork = await PullService.Fork(repo.path)
+      this.forking = null
+      this.toast(`This folder now pushes to ${fork?.owner}/${fork?.name}`)
+    } catch (e) {
+      this.fail(e)
+      return
+    } finally {
+      this.makingFork = false
+    }
+    if (repo !== this.repo) return
+    await this.refresh()
+    if (push) await this.runSync('push')
+  }
+
   // --- Cloning
 
   showCloned(repo: RepoInfo) {
     this.view = 'changes'
     return this.#show(repo)
+  }
+
+  /** If a new clone is a fork, brings in the repository it came from. Only `must` complains. */
+  async linkUpstream(repo: RepoInfo, must: boolean) {
+    if (!this.account) return
+    try {
+      if ((await PullService.LinkUpstream(repo.path)) && repo === this.repo) await this.refresh()
+    } catch (e) {
+      if (must) this.fail(e)
+      else console.warn(e)
+    }
   }
 
   // --- Stashes
@@ -649,6 +704,8 @@ class Store {
     } catch (e) {
       worked = false
       // The pull itself may be what found the other side's commits.
+      const denied = action === 'push' && this.account && /permission to .+ denied|write access to repository not granted|error: 403/i.test(message(e))
+      if (denied && (await this.#offerFork(repo))) return false
       if (!message(e).includes('both have new commits')) this.fail(e)
     } finally {
       this.syncing = false

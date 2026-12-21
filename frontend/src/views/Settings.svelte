@@ -102,7 +102,7 @@
               <div><strong>Join code symbols</strong><p>Draws pairs such as =&gt; and !== as one sign. Turn it off to see exactly what was typed.</p></div>
               {@render toggle('Join code symbols', v.ligatures, (ligatures) => settings.set({ ligatures }))}
             </div>
-            <div class="sample" style:height="{settings.lineHeight * 5 + 38}px"><DiffView diff={sample} /></div>
+            <div class="sample" style:height="{settings.lineHeight * 5 + 38}px"><DiffView diff={sample} path="sample.js" /></div>
           {:else if s === 'general'}
             <div class="row">
               <div><strong>Open the last repository at launch</strong></div>

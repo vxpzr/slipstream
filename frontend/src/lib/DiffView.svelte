@@ -21,11 +21,13 @@
 
 <script lang="ts">
   import { untrack } from 'svelte'
+  import Code from './Code.svelte'
+  import { highlight, type Colours, type Painted } from './highlight'
   import { grow, ms } from './motion'
   import { settings } from './settings.svelte'
   import type { Diff, DiffLine } from './store.svelte'
 
-  let { diff, notes, pick }: { diff: Diff; notes?: Notes; pick?: Pick } = $props()
+  let { diff, path, notes, pick }: { diff: Diff; path: string; notes?: Notes; pick?: Pick } = $props()
 
   const kinds: Record<string, string> = { '+': 'add', '-': 'del', '@': 'hunk', '\\': 'note' }
   const LINE = $derived(settings.lineHeight)
@@ -43,6 +45,36 @@
   // Sized from every line, so the horizontal scrollbar does not jump about while scrolling.
   const widest = $derived(lines.reduce((n, l) => Math.max(n, l.t.length + (settings.values.tabSize - 1) * (l.t.split('\t').length - 1)), 0))
   const digits = $derived(String(lines.reduce((n, l) => Math.max(n, l.o, l.n), 0)).length)
+  // Colours arrive a moment after the text. Until then, lines that were already on
+  // screen keep the ones they had, so that saving a file does not make it flicker.
+  let colours = $state.raw<Colours>(null)
+  let before = $state.raw<Map<string, Painted> | null>(null)
+  let inking = $state(false)
+  $effect(() => {
+    const now = lines
+    const from = path
+    let current = true
+    untrack(() => {
+      if (painted && colours) before = new Map(painted.flatMap((l, i) => (colours![i] ? [[l.t, colours![i]!]] : [])))
+      colours = null
+    })
+    const asked = performance.now()
+    void highlight(from, now).then((found) => {
+      if (!current) return
+      colours = found
+      painted = now
+      if (!before && found && performance.now() - asked > 30) inking = true
+      before = null
+    })
+    return () => (current = false)
+  })
+  $effect(() => {
+    if (!inking) return
+    const timer = setTimeout(() => (inking = false), 260)
+    return () => clearTimeout(timer)
+  })
+  let painted: DiffLine[] | null = null
+
   // A comment can sit on the old or the new side of a line that did not change.
   const openAt = $derived(notes?.open ? lines.findIndex((l) => l.k !== '@' && l.k !== '\\' && (keyOf(l) === notes!.open || (l.k === ' ' && `LEFT:${l.o}` === notes!.open))) : -1)
 
@@ -127,7 +159,7 @@
     onkeydown={(e) => { if (e.key === 'Escape' && pick?.picked.size) { e.stopPropagation(); pick.set(new Set()) } }}
     role="region" aria-label="Diff" tabindex="0" style:--num="{digits + 2}ch">
     <div class="content" style:height="{lines.length * LINE + 24}px" style:min-width="calc({widest + 6}ch + 2 * var(--num))">
-      <div class="window" style:transform="translateY({from * LINE}px)">
+      <div class={['window', { inking }]} style:transform="translateY({from * LINE}px)">
         {#each shown as line, i (from + i)}
           <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
           <div class={['line', kinds[line.k], { pickable: pick && changed(line), picked: pick?.picked.has(from + i) }]}
@@ -135,7 +167,7 @@
             <span class="num">{line.o || ''}</span><span class="num">{line.n || ''}</span><span
               class="sign">{line.k === '+' ? '+' : line.k === '-' ? '−' : ''}{#if notes && line.k !== '@' && line.k !== '\\'}{const n = $derived(total(line))}<button
               class={['add-note', { has: n }]} tabindex={n ? 0 : -1} aria-label={n ? `Show ${n} ${n === 1 ? 'comment' : 'comments'}` : 'Comment on this line'}
-              onclick={() => press(line)}>{n || '+'}</button>{/if}</span><span class="text">{line.t}</span>
+              onclick={() => press(line)}>{n || '+'}</button>{/if}</span><span class="text">{#if line.k === '@'}{line.t}{:else}<Code text={line.t} painted={colours ? colours[from + i] : before?.get(line.t)} />{/if}</span>
             {#if pick && line.k === '@' && hunks > 1}
               <span class="acts">
                 {#if pick.discard}<button onclick={() => pick!.discard!(hunkAt(from + i))}>Discard block</button>{/if}

@@ -3,6 +3,7 @@
   import Clone from './lib/Clone.svelte'
   import Combine from './lib/Combine.svelte'
   import OperationBar from './lib/OperationBar.svelte'
+  import Fork from './lib/Fork.svelte'
   import MergeDialog from './lib/MergeDialog.svelte'
   import NewPull from './lib/NewPull.svelte'
   import Palette from './lib/Palette.svelte'
@@ -35,7 +36,7 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.stopping || store.cloning.open) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.cloning.open) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && command.id !== 'open' && command.id !== 'clone') return
     e.preventDefault()
@@ -85,6 +86,7 @@
 {#if shared.merging}<MergeDialog {...shared.merging} />{/if}
 {#if pulls.creating}<NewPull />{/if}
 {#if store.combining}<Combine />{/if}
+{#if store.forking}<Fork />{/if}
 {#if store.cloning.open}<Clone />{/if}
 {#if store.palette}<Palette />{/if}
 <Toasts />

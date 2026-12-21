@@ -18,6 +18,7 @@
         { key: 'push', label: 'Push', hint: keys.label('push'), icon: 'push', run: () => void store.runSync('push') },
       ] satisfies Choice[] : []),
       ...(store.status?.hasRemote && store.account ? [
+        { key: 'fork', label: 'Fork this repository', icon: 'repo', run: () => void store.askFork() },
         { key: 'new-pull', label: 'New pull request', hint: keys.label('new-pull'), icon: 'pulls', run: () => (pulls.creating = true) },
       ] satisfies Choice[] : []),
       ...(store.files().length ? [
@@ -33,7 +34,7 @@
       store.account
         ? { key: 'sign-out', label: 'Sign out of GitHub', hint: store.account.login, icon: 'user', run: () => void store.signOut() }
         : { key: 'sign-in', label: 'Sign in to GitHub', icon: 'user', run: () => (store.signingIn = true) },
-      ...store.branches.filter((b) => !b.current).map((b): Choice =>
+      ...store.branches.filter((b) => !b.current && !b.taken).map((b): Choice =>
         ({ key: `b-${b.remote}-${b.name}`, label: `Switch to ${b.name}`, icon: 'branch', run: () => void store.switchBranch(b) })),
       ...store.recents.filter((r) => r.path !== store.repo?.path).map((r): Choice =>
         ({ key: `r-${r.path}`, label: `Open ${r.name}`, hint: r.path, icon: 'repo', run: () => void store.openRepo(r.path) })),

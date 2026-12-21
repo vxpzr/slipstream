@@ -14,6 +14,14 @@
   --del: #dd8a80;
   --del-bg: rgb(215 110 100 / 0.12);
   --warn: #d3ae74;
+  /* Code: keywords, strings, comments, numbers, functions, types and properties. */
+  --c-k: #c9a5c4;
+  --c-s: #cdb987;
+  --c-c: #918d87;
+  --c-n: #d8a27c;
+  --c-f: #94b8d3;
+  --c-t: #8cc0b6;
+  --c-v: #b3b4da;
   --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 
   /* Shared timings. lib/motion.ts mirrors these for transitions run from script. */
@@ -41,6 +49,13 @@
   --del: #c2352b;
   --del-bg: rgb(215 60 50 / 0.1);
   --warn: #8f5f00;
+  --c-k: #8a3a80;
+  --c-s: #7a5a00;
+  --c-c: #6b6761;
+  --c-n: #a3470f;
+  --c-f: #1f5f94;
+  --c-t: #0b6a60;
+  --c-v: #4c4d9c;
   --shadow: 0 12px 32px rgb(20 30 45 / 0.18);
 }
 
@@ -84,6 +99,17 @@ button:not(:disabled) { cursor: pointer; }
 }
 .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .field::placeholder { color: var(--muted); }
+
+.c-k { color: var(--c-k); }
+.c-s { color: var(--c-s); }
+.c-c { color: var(--c-c); font-style: italic; }
+.c-n { color: var(--c-n); }
+.c-f { color: var(--c-f); }
+.c-t { color: var(--c-t); }
+.c-v { color: var(--c-v); }
+/* Colours that arrive after the text fade in. */
+.inking [class^="c-"] { animation: ink 220ms ease-out; }
+@keyframes ink { from { color: var(--text); } }
 
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .muted { color: var(--muted); }

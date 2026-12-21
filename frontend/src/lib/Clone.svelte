@@ -2,11 +2,13 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import type { Slug } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
   import type { RepoSummary } from '../../bindings/github.com/vxpzr/slipstream/internal/github'
   import Dialog from './Dialog.svelte'
   import Icon from './Icon.svelte'
   import MotionList from './MotionList.svelte'
   import Swap from './Swap.svelte'
+  import { appear } from './motion'
   import { store } from './store.svelte'
   import { ago } from './time'
 
@@ -19,6 +21,10 @@
   let problem = $state('')
   let step = $state('')
   let percent = $state(0)
+  /** The repository an address leads to, if it is somebody else's on GitHub. */
+  let theirs = $state.raw<Slug | null>(null)
+  let fork = $state(false)
+  let stopped = false
   let input = $state<HTMLInputElement>()
 
   const full = (r: RepoSummary) => `${r.slug.owner}/${r.slug.name}`
@@ -44,12 +50,17 @@
     picked = null
     problem = ''
     const now = address
-    const found = now ? await api.CloneName(now).catch(() => '') : ''
-    if (now === address) name = found
+    const [found, other] = now ? await Promise.all([api.CloneName(now).catch(() => ''), store.account ? PullService.Forkable(now).catch(() => null) : null]) : ['', null]
+    if (now !== address) return
+    name = found
+    theirs = other && !repos?.some((r) => same(r.slug, other)) ? other : null
   }
+
+  const same = (a: Slug, b: Slug) => `${a.owner}/${a.name}`.toLowerCase() === `${b.owner}/${b.name}`.toLowerCase()
 
   function pick(r: RepoSummary) {
     picked = r
+    theirs = null
     problem = ''
     name = r.slug.name
   }
@@ -67,7 +78,9 @@
   async function clone() {
     if (!ready) return
     problem = ''
-    step = 'Connecting'
+    stopped = false
+    const forked = fork && !!theirs
+    step = forked ? 'Making your fork' : 'Connecting'
     percent = 0
     store.cloning = { open: true, busy: true }
     const timer = setInterval(async () => {
@@ -78,11 +91,14 @@
       percent = Math.max(percent, share[1] + (share[2] * now.percent) / 100)
     }, 200)
     try {
-      const repo = await api.Clone(address, folder, name.trim())
+      const from = forked ? await PullService.ForkAddress(address) : address
+      if (stopped) return void (store.cloning = { open: true, busy: false })
+      const repo = await api.Clone(from, folder, name.trim())
       if (repo) {
         await store.showCloned(repo)
         store.cloning = { open: false, busy: false }
-        store.toast(`Cloned ${repo.name}`)
+        store.toast(forked ? `Forked and cloned ${repo.name}` : `Cloned ${repo.name}`)
+        void store.linkUpstream(repo, forked)
         return
       }
     } catch (e) {
@@ -94,8 +110,11 @@
   }
 
   function close() {
-    if (store.cloning.busy) void api.CancelClone()
-    else store.cloning = { open: false, busy: false }
+    if (store.cloning.busy) {
+      stopped = true
+      step = 'Stopping'
+      void api.CancelClone()
+    } else store.cloning = { open: false, busy: false }
   }
 </script>
 
@@ -134,7 +153,11 @@
               <input class="field" bind:value={name} spellcheck="false" placeholder="name" aria-label="Folder name" />
               <button type="button" class="btn" onclick={change}>Change</button>
             </div>
-            <div class="foot"><p class="warn" role={problem ? 'alert' : undefined}>{problem}</p><button class="btn primary" disabled={!ready}>Clone</button></div>
+            <div class="foot">
+              {#if problem}<p class="warn" role="alert">{problem}</p>
+              {:else if theirs}<label transition:appear><input type="checkbox" bind:checked={fork} /> Fork it to my account first</label>
+              {:else}<span></span>{/if}
+              <button class="btn primary" disabled={!ready}>Clone</button></div>
           </form>
         {/if}
       {/snippet}
@@ -155,6 +178,8 @@
   .where .field { flex: 1; min-width: 140px; }
   .foot { min-height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
   p { margin: 0; max-height: 58px; overflow: auto; overflow-wrap: anywhere; }
+  label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  label input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
   .warn { color: var(--warn); }
   .foot .btn { flex: none; min-width: 120px; }
   .track { width: 280px; height: 6px; margin: 14px 0 18px; border-radius: 3px; overflow: hidden; background: var(--line); }

@@ -1,5 +1,7 @@
 <!-- A file with conflicts. The user picks a side for each one, or both in the order they are clicked. -->
 <script lang="ts">
+  import Code from './Code.svelte'
+  import { highlight, type Colours } from './highlight'
   import Icon from './Icon.svelte'
   import { appear } from './motion'
   import { store, type Conflict, type Side } from './store.svelte'
@@ -18,7 +20,24 @@
   const ready = $derived(!conflict.whole && chosen === conflict.open)
   const blocks = $derived.by(() => {
     let n = 0
-    return (conflict.blocks ?? []).map((block) => ({ block, n: block.conflict ? n++ : -1 }))
+    let at = 0 // each block's place among the lines sent to be coloured
+    return (conflict.blocks ?? []).map((block) => {
+      const start = at
+      at += block.conflict ? (block.ours?.length ?? 0) + (block.theirs?.length ?? 0) : (block.before?.length ?? 0) + (block.after?.length ?? 0) + (block.hidden ? 1 : 0)
+      return { block, start, n: block.conflict ? n++ : -1 }
+    })
+  })
+
+  // The same shape as a diff, so that each side is read as whole code.
+  const flat = $derived((conflict.blocks ?? []).flatMap((b) => {
+    const as = (k: string, list: string[] | null) => (list ?? []).map((t) => ({ k, t }))
+    return b.conflict ? [...as('-', b.ours), ...as('+', b.theirs)] : [...as(' ', b.before), ...(b.hidden ? [{ k: '@', t: '' }] : []), ...as(' ', b.after)]
+  }))
+  let colours = $state.raw<Colours>(null)
+  $effect(() => {
+    let current = true
+    void highlight(path, flat).then((found) => { if (current) colours = found })
+    return () => (current = false)
   })
 
   function toggle(n: number, side: Side) {
@@ -28,13 +47,13 @@
   const all = (side: Side) => store.choose(path, conflict, choices.map(() => [side]))
 </script>
 
-{#snippet lines(list: string[] | null)}{#each list ?? [] as text}<div class="text">{text || ' '}</div>{/each}{/snippet}
+{#snippet lines(list: string[] | null, at: number)}{#each list ?? [] as text, i}<div class="text"><Code text={text || ' '} painted={text ? colours?.[at + i] : null} /></div>{/each}{/snippet}
 
-{#snippet side(n: number, which: Side, list: string[] | null)}
-  {const at = $derived(choices[n].indexOf(which))}
-  <button class={['side', which, { on: at >= 0, off: at < 0 && choices[n].length > 0 }]} aria-pressed={at >= 0} onclick={() => toggle(n, which)}>
-    <span class="name"><span class="tick">{#if at >= 0}{#if choices[n].length > 1}{at + 1}{:else}<Icon name="check" size={12} />{/if}{/if}</span><span class="truncate">{names[which]}</span></span>
-    <span class="code">{#if list?.length}{@render lines(list)}{:else}<span class="none">Nothing here</span>{/if}</span>
+{#snippet side(n: number, which: Side, list: string[] | null, at: number)}
+  {const place = $derived(choices[n].indexOf(which))}
+  <button class={['side', which, { on: place >= 0, off: place < 0 && choices[n].length > 0 }]} aria-pressed={place >= 0} onclick={() => toggle(n, which)}>
+    <span class="name"><span class="tick">{#if place >= 0}{#if choices[n].length > 1}{place + 1}{:else}<Icon name="check" size={12} />{/if}{/if}</span><span class="truncate">{names[which]}</span></span>
+    <span class="code">{#if list?.length}{@render lines(list, at)}{:else}<span class="none">Nothing here</span>{/if}</span>
   </button>
 {/snippet}
 
@@ -68,11 +87,11 @@
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="scroll" role="region" aria-label="Conflicts" tabindex="0">
-      {#each blocks as { block, n } (block.line + '|' + n)}
+      {#each blocks as { block, start, n } (block.line + '|' + n)}
         {#if block.conflict}
-          <div class="conflict" role="group" aria-label="Conflict {n + 1}">{@render side(n, 'ours', block.ours)}{@render side(n, 'theirs', block.theirs)}</div>
+          <div class="conflict" role="group" aria-label="Conflict {n + 1}">{@render side(n, 'ours', block.ours, start)}{@render side(n, 'theirs', block.theirs, start + (block.ours?.length ?? 0))}</div>
         {:else}
-          <div class="same">{@render lines(block.before)}{#if block.hidden}<div class="gap">{block.hidden.toLocaleString()} more lines</div>{/if}{@render lines(block.after)}</div>
+          <div class="same">{@render lines(block.before, start)}{#if block.hidden}<div class="gap">{block.hidden.toLocaleString()} more lines</div>{/if}{@render lines(block.after, start + (block.before?.length ?? 0) + (block.hidden ? 1 : 0))}</div>
         {/if}
       {/each}
     </div>

@@ -57,6 +57,8 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Combine branches:** press `Ctrl` `Shift` `M`, pick a branch, then choose **Merge** or **Rebase**. If both branches changed the same lines, Slipstream shows the two versions and you click the one to keep. Click both to keep both. **Stop** puts everything back as it was.
 
+**Change someone else's project:** if you can't push to a repository, Slipstream offers to fork it. Your commits then go to your own copy, and pull requests go to the original. You can also tick **Fork it to my account first** when you clone. To bring in the original's new work, press `Ctrl` `Shift` `M` and pick the branch that starts with `upstream/`.
+
 Committed by mistake? Click **Undo** in the message that pops up after you commit. It only stays for a few seconds, and it works until you push.
 
 ### Shortcuts
@@ -79,12 +81,13 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 | Ready | Coming next |
 |---|---|
-| View changes and commit them | Fork repositories |
-| Commit only the lines you pick | Syntax highlighting |
+| View changes and commit them | Installers, so you can skip the build steps |
+| Code in colour, for more than 50 languages | Tested on macOS and Linux |
+| Commit only the lines you pick | |
 | Undo a commit or a discard | |
 | Stash changes for later | |
 | Merge, rebase and fix conflicts | |
-| Clone repositories | |
+| Clone and fork repositories | |
 | Browse history | |
 | Create and switch branches | |
 | Fetch, pull, push and publish | |

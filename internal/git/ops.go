@@ -120,12 +120,13 @@ func (r *Repo) UndoCommit(ctx context.Context, hash string) error {
 type Branch struct {
 	Name     string `json:"name"`
 	Remote   bool   `json:"remote"`
+	Taken    bool   `json:"taken"` // a remote branch with the same name as a local one
 	Current  bool   `json:"current"`
 	Upstream string `json:"upstream"`
 	Time     int64  `json:"time"`
 }
 
-// Branches lists local branches, then remote ones with no local copy, newest first.
+// Branches lists local branches, then remote ones, newest first.
 func (r *Repo) Branches(ctx context.Context) ([]Branch, error) {
 	res, err := r.read(ctx, "for-each-ref", "--sort=-committerdate",
 		"--format=%(refname)%1f%(HEAD)%1f%(upstream:short)%1f%(committerdate:unix)%1f%(symref)", "refs/heads", "refs/remotes")
@@ -151,9 +152,9 @@ func (r *Repo) Branches(ctx context.Context) ([]Branch, error) {
 		}
 	}
 	for _, b := range remote {
-		if _, short, _ := strings.Cut(b.Name, "/"); !have[short] {
-			local = append(local, b)
-		}
+		_, short, _ := strings.Cut(b.Name, "/")
+		b.Taken = have[short]
+		local = append(local, b)
 	}
 	return local, nil
 }

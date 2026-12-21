@@ -13,7 +13,7 @@
     { key: 'open', label: 'Open a repository…', icon: 'folder', run: () => void store.pickRepo() },
     { key: 'clone', label: 'Clone a repository…', icon: 'pull', run: () => (store.cloning = { open: true, busy: false }) },
   ])
-  const branchChoices = $derived([...store.branches.map((b): Choice => ({
+  const branchChoices = $derived([...store.branches.filter((b) => !b.taken).map((b): Choice => ({
     key: `${b.remote}-${b.name}`, label: b.name, hint: b.remote ? 'remote' : undefined, icon: 'branch', current: b.current,
     run: () => { if (!b.current) void store.switchBranch(b) },
   })),
