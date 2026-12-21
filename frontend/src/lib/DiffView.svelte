@@ -8,15 +8,24 @@
     toggle: (side: 'LEFT' | 'RIGHT', line: number) => void
     card: Snippet
   }
+
+  /** Lets changed lines be picked by their place in the diff. */
+  export type Pick = {
+    verb: 'Stage' | 'Unstage'
+    picked: ReadonlySet<number>
+    set: (picked: Set<number>) => void
+    act: (lines: number[]) => void
+    discard?: (lines: number[]) => void
+  }
 </script>
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { grow } from './motion'
+  import { grow, ms } from './motion'
   import { settings } from './settings.svelte'
   import type { Diff, DiffLine } from './store.svelte'
 
-  let { diff, notes }: { diff: Diff; notes?: Notes } = $props()
+  let { diff, notes, pick }: { diff: Diff; notes?: Notes; pick?: Pick } = $props()
 
   const kinds: Record<string, string> = { '+': 'add', '-': 'del', '@': 'hunk', '\\': 'note' }
   const LINE = $derived(settings.lineHeight)
@@ -46,6 +55,55 @@
     })
   })
 
+  const changed = (l?: DiffLine) => l?.k === '+' || l?.k === '-'
+  const hunks = $derived(lines.reduce((n, l) => n + (l.k === '@' ? 1 : 0), 0))
+
+  /** The changed lines from one place to another. */
+  function between(a: number, b: number) {
+    const out: number[] = []
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (changed(lines[i])) out.push(i)
+    return out
+  }
+
+  function hunkAt(i: number) {
+    let end = i
+    while (lines[end + 1] && lines[end + 1].k !== '@') end++
+    return between(i, end)
+  }
+
+  // Dragging over line numbers picks them, or drops them if it started on a picked one.
+  let drag: { from: number; add: boolean; before: ReadonlySet<number> } | null = null
+  let last = -1
+
+  function extend(to: number) {
+    if (!drag || !pick) return
+    const next = new Set(drag.before)
+    for (const i of between(drag.from, to)) if (drag.add) next.add(i); else next.delete(i)
+    pick.set(next)
+  }
+
+  function start(e: PointerEvent, i: number) {
+    if (!pick || e.button !== 0 || !(e.target as Element).closest('.num, .sign')) return
+    e.preventDefault() // no text selection
+    box?.focus({ preventScroll: true })
+    const range = e.shiftKey && changed(lines[last])
+    drag = { from: range ? last : i, add: range || !pick.picked.has(i), before: pick.picked }
+    last = i
+    extend(i)
+  }
+
+  // New contents in the same place settle in gently.
+  let tag = ''
+  $effect(() => {
+    const now = diff.tag
+    untrack(() => {
+      if (tag && now !== tag) box?.querySelector('.window')?.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: ms(180), easing: 'ease-out' })
+      tag = now
+      drag = null
+      last = -1
+    })
+  })
+
   const total = (l: DiffLine) => (notes ? notes.count(keyOf(l)) + (l.k === ' ' ? notes.count(`LEFT:${l.o}`) : 0) : 0)
 
   function press(l: DiffLine) {
@@ -55,6 +113,8 @@
   }
 </script>
 
+<svelte:window onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} />
+
 {#if diff.note}
   <div class="empty">{diff.note}</div>
 {:else if diff.binary}
@@ -62,17 +122,26 @@
 {:else if lines.length === 0}
   <div class="empty"><strong>No line changes</strong>The file is empty, or only its name or mode changed.</div>
 {:else}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="scroll" bind:this={box} bind:clientHeight={height} onscroll={(e) => (top = e.currentTarget.scrollTop)}
+    onkeydown={(e) => { if (e.key === 'Escape' && pick?.picked.size) { e.stopPropagation(); pick.set(new Set()) } }}
     role="region" aria-label="Diff" tabindex="0" style:--num="{digits + 2}ch">
     <div class="content" style:height="{lines.length * LINE + 24}px" style:min-width="calc({widest + 6}ch + 2 * var(--num))">
       <div class="window" style:transform="translateY({from * LINE}px)">
         {#each shown as line, i (from + i)}
-          <div class={['line', kinds[line.k]]}>
+          <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
+          <div class={['line', kinds[line.k], { pickable: pick && changed(line), picked: pick?.picked.has(from + i) }]}
+            onpointerdown={(e) => changed(line) && start(e, from + i)} onpointerenter={() => drag && extend(from + i)}>
             <span class="num">{line.o || ''}</span><span class="num">{line.n || ''}</span><span
               class="sign">{line.k === '+' ? '+' : line.k === '-' ? '−' : ''}{#if notes && line.k !== '@' && line.k !== '\\'}{const n = $derived(total(line))}<button
               class={['add-note', { has: n }]} tabindex={n ? 0 : -1} aria-label={n ? `Show ${n} ${n === 1 ? 'comment' : 'comments'}` : 'Comment on this line'}
               onclick={() => press(line)}>{n || '+'}</button>{/if}</span><span class="text">{line.t}</span>
+            {#if pick && line.k === '@' && hunks > 1}
+              <span class="acts">
+                {#if pick.discard}<button onclick={() => pick!.discard!(hunkAt(from + i))}>Discard block</button>{/if}
+                <button onclick={() => pick!.act(hunkAt(from + i))}>{pick.verb} block</button>
+              </span>
+            {/if}
           </div>
         {/each}
       </div>
@@ -104,6 +173,14 @@
   .add .sign, .add .num { color: var(--add); opacity: 1; }
   .del { background: var(--del-bg); }
   .del .sign, .del .num { color: var(--del); opacity: 1; }
+  .pickable .num, .pickable .sign { cursor: pointer; transition: background var(--quick), color var(--quick); }
+  .pickable:hover .num, .pickable:hover .sign { background: color-mix(in srgb, var(--accent), transparent 78%); }
+  .picked .num, .picked .sign { background: var(--accent); color: var(--on-accent); opacity: 1; }
+  .picked:hover .num, .picked:hover .sign { background: color-mix(in srgb, var(--accent), var(--bg) 12%); }
+  .picked .text { box-shadow: inset 2px 0 var(--accent); }
+  .acts { position: sticky; right: 14px; margin-left: auto; display: flex; gap: 14px; font: 12px/var(--code-line) var(--sans); }
+  .acts button { color: var(--muted); transition: color var(--quick); }
+  .acts button:hover { color: var(--accent); }
   .hunk { background: var(--panel); color: var(--muted); }
   .note { color: var(--muted); font-style: italic; }
 </style>

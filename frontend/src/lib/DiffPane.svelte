@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { LoadedDiff } from './store.svelte'
-  import DiffView, { type Notes } from './DiffView.svelte'
+  import DiffView, { type Notes, type Pick } from './DiffView.svelte'
+  import { appear } from './motion'
   import Swap from './Swap.svelte'
 
-  let { loaded, empty = '', notes }: { loaded: LoadedDiff | null; empty?: string; notes?: Notes } = $props()
+  let { loaded, empty = '', notes, pick }: { loaded: LoadedDiff | null; empty?: string; notes?: Notes; pick?: Pick } = $props()
 </script>
 
 <Swap value={loaded} id={(d) => d?.id ?? 'none'} duration={140}>
@@ -14,8 +15,17 @@
           <span class="truncate path">{d.path}</span>
           {#if d.diff.truncated}<span class="warn">Too large to show in full</span>{/if}
           <span class="plus">+{d.diff.added}</span><span class="minus">−{d.diff.deleted}</span>
+          {#if pick?.picked.size && d.id === loaded?.id}
+            {const lines = $derived([...pick.picked].sort((a, b) => a - b))}
+            <div class="bar" transition:appear>
+              <span class="many">{lines.length} {lines.length === 1 ? 'line' : 'lines'}</span>
+              <button class="btn small" onclick={() => pick!.set(new Set())}>Clear</button>
+              {#if pick.discard}<button class="btn small" onclick={() => pick!.discard!(lines)}>Discard</button>{/if}
+              <button class="btn primary small" onclick={() => pick!.act(lines)}>{pick.verb}</button>
+            </div>
+          {/if}
         </header>
-        <div class="body"><DiffView diff={d.diff} notes={d.id === loaded?.id ? notes : undefined} /></div>
+        <div class="body"><DiffView diff={d.diff} notes={d.id === loaded?.id ? notes : undefined} pick={d.id === loaded?.id ? pick : undefined} /></div>
       </div>
     {:else}
       <div class="empty">{empty}</div>
@@ -26,6 +36,10 @@
 <style>
   .pane { height: 100%; display: flex; flex-direction: column; }
   header { flex: none; height: 40px; padding: 0 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+  header { position: relative; }
+  .bar { position: absolute; inset: 0 8px 0 auto; padding-left: 32px; display: flex; align-items: center; gap: 6px; background: linear-gradient(90deg, transparent, var(--bg) 24px); }
+  .many { margin-right: 6px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .small { height: 28px; padding: 0 11px; }
   .path { flex: 1; user-select: text; }
   .plus { color: var(--add); font-variant-numeric: tabular-nums; }
   .minus { color: var(--del); font-variant-numeric: tabular-nums; }

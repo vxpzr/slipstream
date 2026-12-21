@@ -1,10 +1,10 @@
 import { AccountService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Branch, Commit, Diff, DiffLine, File, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
+import type { Branch, Commit, Diff, DiffLine, File, Stash, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
 
-export type { Branch, Commit, Diff, DiffLine, File, RepoInfo, Status }
+export type { Branch, Commit, Diff, DiffLine, File, RepoInfo, Stash, Status }
 export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'settings'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
@@ -17,6 +17,8 @@ const POLL_MS = 3000
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+export const stashName = (s: Stash) => s.message || (s.branch ? `Stash from ${s.branch}` : 'Stash')
+
 class Store {
   ready = $state(false)
   repo = $state.raw<RepoInfo | null>(null)
@@ -27,6 +29,12 @@ class Store {
 
   selected = $state.raw<Selection | null>(null)
   diff = $state.raw<LoadedDiff | null>(null)
+  stashes = $state.raw<Stash[]>([])
+  /** The open stash. While there is one, it is shown in place of the selected file. */
+  stash = $state.raw<Stash | null>(null)
+  stashFiles = $state.raw<{ hash: string; files: File[] } | null>(null)
+  stashFile = $state.raw<File | null>(null)
+  stashDiff = $state.raw<LoadedDiff | null>(null)
   summary = $state('')
   body = $state('')
   committing = $state(false)
@@ -50,6 +58,7 @@ class Store {
   #fetchedAt = new Map<string, number>()
   #toastId = 0
   #refreshId = 0
+  #stashId = 0
   #commitId = 0
   #commitDiffId = 0
   #pending = 0 // staging calls that Git has not confirmed yet
@@ -96,8 +105,8 @@ class Store {
 
   async #show(repo: RepoInfo) {
     // Load the new repository first, so the old one stays up until there is something to swap in.
-    const [status, commits, branches] = await Promise.all([
-      api.Status(repo.path), api.Log(repo.path, 0, PAGE), api.Branches(repo.path),
+    const [status, commits, branches, stashes] = await Promise.all([
+      api.Status(repo.path), api.Log(repo.path, 0, PAGE), api.Branches(repo.path), api.Stashes(repo.path),
     ])
     this.#refreshId++
     this.#commitId++
@@ -105,6 +114,9 @@ class Store {
     this.repo = repo
     this.status = status
     this.branches = branches ?? []
+    this.stashes = stashes ?? []
+    this.#stashId++
+    this.stash = this.stashFiles = this.stashFile = this.stashDiff = null
     this.commits = commits ?? []
     this.allLoaded = this.commits.length < PAGE
     this.selected = this.diff = this.commit = this.commitFiles = this.commitFile = this.commitDiff = null
@@ -132,6 +144,7 @@ class Store {
     const before = this.files()
     const moved = status.head !== this.status?.head || status.branch !== this.status?.branch ||
       status.upstream !== this.status?.upstream || status.ahead !== this.status?.ahead || status.behind !== this.status?.behind
+    if (status.stashes !== this.status?.stashes) void this.#loadStashes()
     if (!same(status, this.status)) {
       this.status = status
       this.#keepSelection(before)
@@ -190,6 +203,7 @@ class Store {
   }
 
   select(sel: Selection) {
+    this.stash = null
     this.selected = sel
     void this.#loadDiff()
   }
@@ -246,6 +260,139 @@ class Store {
       this.#pending--
     }
     await this.refresh()
+  }
+
+  /** Runs a change to the files after any that are still under way, then looks again. */
+  async #change<T>(run: (repo: RepoInfo) => PromiseLike<T>): Promise<{ value: T } | null> {
+    const repo = this.repo
+    if (!repo) return null
+    this.#pending++
+    const job = this.#queue.then(() => run(repo))
+    this.#queue = job.catch(() => {})
+    let done: { value: T } | null = null
+    try {
+      done = { value: await job }
+    } catch (e) {
+      this.fail(e)
+    } finally {
+      this.#pending--
+    }
+    await this.refresh()
+    return done
+  }
+
+  /** The selected file and the exact version of its diff that is on screen. */
+  #onScreen() {
+    const sel = this.selected
+    const file = sel && this.files().find((f) => f.path === sel.path && f.group === sel.group)
+    if (!file || !this.diff || this.diff.id !== `${this.repo?.path}|${file.group}|${file.path}`) return null
+    const { path, orig, kind, group } = file
+    return { file: { path, orig, kind }, staged: group === 'staged', tag: this.diff.diff.tag }
+  }
+
+  /** Stages lines of the diff on screen or, if it is already staged, unstages them. */
+  async stageLines(lines: number[]) {
+    const now = this.#onScreen()
+    if (now) await this.#change((repo) => api.StageLines(repo.path, now.file, now.staged, now.tag, lines))
+  }
+
+  async discardLines(lines: number[]) {
+    const now = this.#onScreen()
+    if (!now || now.staged) return
+    const done = await this.#change((repo) => api.DiscardLines(repo.path, now.file, now.tag, lines))
+    if (done) this.#discarded(`Discarded ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`, done.value)
+  }
+
+  async discard(files: File[]) {
+    // A repository inside this one is never deleted from here.
+    const list = files.filter((f) => !f.path.endsWith('/')).map(({ path, orig, kind }) => ({ path, orig, kind }))
+    if (!list.length) return
+    const done = await this.#change((repo) => api.Discard(repo.path, list))
+    const name = list[0].path.slice(list[0].path.lastIndexOf('/') + 1)
+    if (done) this.#discarded(list.length === 1 ? `Discarded changes to ${name}` : `Discarded changes to ${list.length} files`, done.value)
+  }
+
+  #discarded(text: string, id: string) {
+    const from = this.repo
+    this.toast(text, { label: 'Undo', run: () => { if (from === this.repo) void this.undoDiscard(id) } })
+  }
+
+  /** Brings back a discard, or the latest one there is. */
+  async undoDiscard(id = '') {
+    const done = await this.#change((repo) => api.UndoDiscard(repo.path, id))
+    if (done) this.toast(done.value === 1 ? 'Brought the changes back' : `Brought back ${done.value} files`)
+  }
+
+  // --- Stashes
+
+  async #loadStashes() {
+    const repo = this.repo
+    if (!repo) return
+    try {
+      const list = (await api.Stashes(repo.path)) ?? []
+      if (repo !== this.repo) return
+      this.stashes = list
+      if (this.stash && !list.some((s) => s.hash === this.stash!.hash)) this.stash = null
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
+  async selectStash(stash: Stash) {
+    const repo = this.repo!
+    if (this.stash?.hash === stash.hash) return
+    this.stash = stash
+    const id = ++this.#stashId
+    try {
+      const files = (await api.StashFiles(repo.path, stash)) ?? []
+      if (id !== this.#stashId) return
+      this.stashFiles = { hash: stash.hash, files }
+      this.stashDiff = this.stashFile = null
+      if (files[0]) await this.selectStashFile(files[0])
+    } catch (e) {
+      if (id === this.#stashId) this.fail(e)
+    }
+  }
+
+  async selectStashFile(file: File) {
+    const repo = this.repo!
+    const stash = this.stash
+    if (!stash) return
+    this.stashFile = file
+    const id = ++this.#stashId
+    try {
+      const diff = await api.StashDiff(repo.path, stash, file)
+      if (id === this.#stashId && diff) this.stashDiff = { id: `${stash.hash}|${file.path}`, path: file.path, diff }
+    } catch (e) {
+      if (id === this.#stashId) this.fail(e)
+    }
+  }
+
+  async saveStash() {
+    if (!this.files().length) return
+    const done = await this.#change((repo) => api.StashSave(repo.path, ''))
+    await this.#loadStashes()
+    const [latest] = this.stashes
+    if (done) this.toast('Stashed your changes', latest && { label: 'Undo', run: () => void this.restoreStash(latest) })
+  }
+
+  async restoreStash(stash: Stash) {
+    const done = await this.#change((repo) => api.StashRestore(repo.path, stash.hash))
+    await this.#loadStashes()
+    if (done) this.toast('Brought the stash back')
+    else if (this.status?.conflicted?.length) this.stash = null // show the conflicts
+  }
+
+  async dropStash(stash: Stash) {
+    const done = await this.#change((repo) => api.StashDrop(repo.path, stash.hash))
+    await this.#loadStashes()
+    const from = this.repo
+    if (done) this.toast('Deleted the stash', { label: 'Undo', run: () => { if (from === this.repo) void this.#keepStash(stash) } })
+  }
+
+  async #keepStash(stash: Stash) {
+    await this.#change((repo) => api.StashKeep(repo.path, stash))
+    await this.#loadStashes()
   }
 
   async commitStaged() {
@@ -317,9 +464,21 @@ class Store {
     try {
       await api.SwitchBranch(repo.path, branch.name, branch.remote)
     } catch (e) {
-      this.fail(e)
+      if (message(e).includes('would be overwritten')) {
+        this.toast(`Your changes clash with files on ${branch.name}.`, { label: 'Stash and switch', run: () => void this.#stashAndSwitch(repo, branch) }, true)
+      } else this.fail(e)
     }
     await this.refresh()
+  }
+
+  async #stashAndSwitch(repo: RepoInfo, branch: Branch) {
+    if (repo !== this.repo) return
+    const done = await this.#change(async () => {
+      await api.StashSave(repo.path, '')
+      await api.SwitchBranch(repo.path, branch.name, branch.remote)
+    })
+    await this.#loadStashes()
+    if (done) this.toast(`Switched to ${branch.name}. Your changes are in a stash.`)
   }
 
   async createBranch(name: string) {
@@ -403,7 +562,7 @@ class Store {
   toast(text: string, action?: Toast['action'], error = false) {
     const id = ++this.#toastId
     this.toasts = [...this.toasts.slice(-2), { id, text, action, error }]
-    setTimeout(() => this.dismiss(id), error ? 10_000 : 7_000)
+    setTimeout(() => this.dismiss(id), action ? 12_000 : error ? 10_000 : 7_000)
   }
 
   fail(e: unknown) {

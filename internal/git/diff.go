@@ -49,32 +49,38 @@ var diffFlags = []string{"--no-color", "--no-ext-diff", "--no-textconv", "-M"}
 // Diff shows one file's staged or unstaged changes. Pass the Tag of the diff
 // already on screen as known to avoid sending the same lines again.
 func (r *Repo) Diff(ctx context.Context, file File, staged bool, known string) (*Diff, error) {
-	if file.Kind == "untracked" {
-		if strings.HasSuffix(file.Path, "/") {
-			return &Diff{Lines: []DiffLine{}, Note: "This folder is a separate Git repository."}, nil
-		}
-		args := append([]string{"diff", "--no-index"}, diffFlags...)
-		res, err := r.read(ctx, append(args, "--", "/dev/null", file.Path)...)
-		// With --no-index, exit code 1 only means that the files differ.
-		var gitErr *Error
-		if err != nil && !(errors.As(err, &gitErr) && gitErr.Code == 1) {
-			return nil, err
-		}
-		return tagged(res, known), nil
+	if file.Kind == "untracked" && strings.HasSuffix(file.Path, "/") {
+		return &Diff{Lines: []DiffLine{}, Note: "This folder is a separate Git repository."}, nil
 	}
-	args := append([]string{"diff"}, diffFlags...)
-	if staged {
-		args = append(args, "--cached")
-	}
-	res, err := r.read(ctx, append(append(args, "--"), file.paths()...)...)
+	res, err := r.rawDiff(ctx, file, staged)
 	if err != nil {
 		return nil, err
 	}
 	return tagged(res, known), nil
 }
 
+func (r *Repo) rawDiff(ctx context.Context, file File, staged bool) (result, error) {
+	if file.Kind == "untracked" {
+		args := append([]string{"diff", "--no-index"}, diffFlags...)
+		res, err := r.read(ctx, append(args, "--", "/dev/null", file.Path)...)
+		// With --no-index, exit code 1 only means that the files differ.
+		var gitErr *Error
+		if err != nil && !(errors.As(err, &gitErr) && gitErr.Code == 1) {
+			return res, err
+		}
+		return res, nil
+	}
+	args := append([]string{"diff"}, diffFlags...)
+	if staged {
+		args = append(args, "--cached")
+	}
+	return r.read(ctx, append(append(args, "--"), file.paths()...)...)
+}
+
+func tagOf(res result) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(res.out))) }
+
 func tagged(res result, known string) *Diff {
-	tag := fmt.Sprintf("%x", sha256.Sum256([]byte(res.out)))
+	tag := tagOf(res)
 	if tag == known {
 		return &Diff{Tag: tag, Unchanged: true, Lines: []DiffLine{}}
 	}
@@ -123,6 +129,9 @@ func parseDiff(res result) *Diff {
 		if strings.HasPrefix(raw, "\\") {
 			d.Lines = append(d.Lines, DiffLine{Kind: LineNote, Text: "No newline at end of file"})
 			continue
+		}
+		if raw == "" {
+			raw = strings.Repeat(" ", parents) // some people have Git leave out the space
 		}
 		if len(raw) < parents {
 			continue

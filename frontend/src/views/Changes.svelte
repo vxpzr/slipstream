@@ -3,11 +3,15 @@
   import FileRow from '../lib/FileRow.svelte'
   import Icon from '../lib/Icon.svelte'
   import MotionList, { type Row } from '../lib/MotionList.svelte'
+  import StashView from '../lib/StashView.svelte'
+  import Swap from '../lib/Swap.svelte'
+  import type { Pick } from '../lib/DiffView.svelte'
   import { keys } from '../lib/keys.svelte'
   import { appear } from '../lib/motion'
-  import { store, type File, type Group } from '../lib/store.svelte'
+  import { ago } from '../lib/time'
+  import { store, stashName, type File, type Group, type Stash } from '../lib/store.svelte'
 
-  type Item = Row & { group: Group; file?: File; title?: string; files?: File[] }
+  type Item = Row & { group?: Group; stash?: Stash; count?: number; file?: File; title?: string; files?: File[] }
 
   const titles: Record<Group, string> = { conflicted: 'Conflicts', staged: 'Staged', unstaged: 'Changes' }
   const all = $derived(store.files())
@@ -27,11 +31,28 @@
         out.push({ key: `${twin ? 'f2' : 'f'}:${file.path}`, height: 30, group, file })
       }
     }
+    const { stashes } = store
+    if (stashes.length) out.push({ key: 'h:stashes', height: 36, header: true, title: 'Stashes', count: stashes.length })
+    for (const stash of stashes) out.push({ key: `s:${stash.hash}`, height: 48, stash })
     return out
   })
-  const selected = $derived(items.find((i) => i.file?.path === store.selected?.path && i.group === store.selected?.group)?.key ?? null)
+  const selected = $derived(store.stash ? `s:${store.stash.hash}` : items.find((i) => i.file?.path === store.selected?.path && i.group === store.selected?.group)?.key ?? null)
 
   const toggle = (i: Item) => i.file && store.setStaged([i.file], i.group !== 'staged')
+  // Picked lines belong to one exact version of a diff, so a new one starts afresh.
+  let choice = $state.raw<{ tag: string; picked: ReadonlySet<number> }>({ tag: '', picked: new Set() })
+  const pick = $derived.by<Pick | undefined>(() => {
+    const diff = store.diff?.diff
+    const file = all.find((f) => f.path === store.selected?.path && f.group === store.selected?.group)
+    if (!diff || !file || diff.truncated || file.group === 'conflicted' || file.kind === 'typechange' || (file.group === 'staged' && file.kind === 'deleted')) return undefined
+    return {
+      verb: file.group === 'staged' ? 'Unstage' : 'Stage',
+      picked: choice.tag === diff.tag ? choice.picked : new Set(),
+      set: (picked) => (choice = { tag: diff.tag, picked }),
+      act: (lines) => void store.stageLines(lines),
+      discard: file.group === 'unstaged' ? (lines) => void store.discardLines(lines) : undefined,
+    }
+  })
   const hint = $derived(
     store.committing ? 'Committing…'
       : staged.length ? `Commit ${staged.length} ${staged.length === 1 ? 'file' : 'files'} to ${store.status?.branch || 'HEAD'}`
@@ -42,25 +63,40 @@
 <div class="view">
   <section class="side">
     <div class="list">
-      {#if items.length === 0}
+      {#if all.length === 0}
         <div class="empty clean" transition:appear><strong>All clear</strong>Your files match the last commit.</div>
       {/if}
-      <MotionList {items} {selected} label="Changed files" onselect={(i) => i.file && store.select({ path: i.file.path, group: i.group })} onactivate={toggle}>
+      <MotionList {items} {selected} label="Changed files" onselect={(i) => i.stash ? store.selectStash(i.stash) : i.file && store.select({ path: i.file.path, group: i.group! })} onactivate={toggle}>
         {#snippet row(i)}
           {#if i.files}
             <div class="head">
-              <span>{i.title} <span class="muted">{i.files.length}</span></span>
+              <span class="grow">{i.title} <span class="muted">{i.files.length}</span></span>
+              {#if i.group === 'unstaged'}
+                <button class="tool" aria-label="Stash all changes" title="Stash all changes, staged ones too ({keys.label('stash')})" onclick={() => store.saveStash()}><Icon name="stash" size={14} /></button>
+                <button class="tool" aria-label="Discard all" title="Discard all" onclick={() => store.discard(i.files!)}><Icon name="undo" size={14} /></button>
+              {/if}
               {#if i.group !== 'conflicted'}
                 <button onclick={() => store.setStaged(i.files!, i.group !== 'staged')}>{i.group === 'staged' ? 'Unstage all' : 'Stage all'}</button>
               {/if}
             </div>
-          {:else if i.file}
+          {:else if i.header}
+            <div class="head"><span>{i.title} <span class="muted">{i.count}</span></span></div>
+          {:else if i.stash}
             <div class="file">
+              <span class="muted"><Icon name="stash" /></span>
+              <div class="grow"><div class="truncate">{stashName(i.stash)}</div><div class="muted truncate small">{ago(i.stash.time)}</div></div>
+            </div>
+          {:else if i.file}
+            <div class={['file', { loose: i.group === 'unstaged' }]}>
               <button class={['tick', { on: i.group === 'staged' }]} tabindex="-1"
                 title={i.group === 'staged' ? 'Unstage' : i.group === 'conflicted' ? 'Mark as resolved' : 'Stage'}
                 aria-label="{i.group === 'staged' ? 'Unstage' : i.group === 'conflicted' ? 'Mark as resolved' : 'Stage'} {i.file.path}"
                 onclick={(e) => { e.stopPropagation(); toggle(i) }}><Icon name="check" size={12} /></button>
               <FileRow file={i.file} />
+              {#if i.group === 'unstaged' && !i.file.path.endsWith('/')}
+                <button class="drop" tabindex="-1" aria-label="Discard changes to {i.file.path}" title="Discard changes"
+                  onclick={(e) => { e.stopPropagation(); void store.discard([i.file!]) }}><Icon name="undo" size={14} /></button>
+              {/if}
             </div>
           {/if}
         {/snippet}
@@ -72,7 +108,13 @@
       <button class="btn primary" title={keys.label('submit')} disabled={store.committing || !staged.length || !store.summary.trim()}><span class="truncate">{hint}</span></button>
     </form>
   </section>
-  <section class="detail"><DiffPane loaded={store.diff} empty={items.length ? 'Pick a file to see its changes' : ''} /></section>
+  <section class="detail">
+    <Swap value={store.stash} id={(s) => s?.hash ?? ''} duration={140}>
+      {#snippet children(s)}
+        {#if s}<StashView stash={s} />{:else}<DiffPane loaded={store.diff} {pick} empty={all.length ? 'Pick a file to see its changes' : ''} />{/if}
+      {/snippet}
+    </Swap>
+  </section>
 </div>
 
 <style>
@@ -85,7 +127,18 @@
   .head .muted { font-weight: 400; margin-left: 4px; }
   .head button { color: var(--muted); font-weight: 400; transition: color var(--quick); }
   .head button:hover { color: var(--accent); }
-  .file { height: 100%; padding: 0 16px; display: flex; align-items: center; gap: 10px; }
+  .grow { flex: 1; min-width: 0; }
+  .small { font-size: 12px; }
+  .head { gap: 4px; }
+  .head .tool { width: 26px; height: 26px; margin: -2px 0; display: grid; place-items: center; border-radius: 6px; transition: background var(--quick), color var(--quick); }
+  .head .tool:hover { background: var(--accent-soft); }
+  .head .tool + button:not(.tool) { margin-left: 6px; }
+  .file { position: relative; height: 100%; padding: 0 16px; display: flex; align-items: center; gap: 10px; }
+  .drop { position: absolute; right: 10px; width: 26px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); opacity: 0; transition: opacity var(--quick), background var(--quick), color var(--quick); }
+  .loose:hover .drop { opacity: 1; }
+  .drop:hover { background: var(--accent-soft); color: var(--text); }
+  .loose :global(.kind) { transition: opacity var(--quick); }
+  .loose:hover :global(.kind) { opacity: 0; }
   .tick {
     flex: none; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 5px; color: transparent;
     box-shadow: inset 0 0 0 1.5px var(--muted); transition: background var(--quick), color var(--quick), box-shadow var(--quick);

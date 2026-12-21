@@ -77,10 +77,14 @@ func runWith(ctx context.Context, program, dir string, timeout time.Duration, st
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 2 * time.Second
+	literal := "1" // a file named "*.go" means that file
+	if args[0] == "stash" {
+		literal = "0" // stash uses a pattern of its own to clear away new files
+	}
 	cmd.Env = append(os.Environ(),
-		"GIT_TERMINAL_PROMPT=0",   // there is no terminal to answer in
-		"GIT_OPTIONAL_LOCKS=0",    // background reads must not block the user's own commands
-		"GIT_LITERAL_PATHSPECS=1", // a file named "*.go" means that file
+		"GIT_TERMINAL_PROMPT=0", // there is no terminal to answer in
+		"GIT_OPTIONAL_LOCKS=0",  // background reads must not block the user's own commands
+		"GIT_LITERAL_PATHSPECS="+literal,
 		"LC_ALL=C",
 	)
 	hideWindow(cmd)

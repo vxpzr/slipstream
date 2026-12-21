@@ -20,6 +20,10 @@
       ...(store.status?.hasRemote && store.account ? [
         { key: 'new-pull', label: 'New pull request', hint: keys.label('new-pull'), icon: 'pulls', run: () => (pulls.creating = true) },
       ] satisfies Choice[] : []),
+      ...(store.files().length ? [
+        { key: 'stash', label: 'Stash all changes', hint: keys.label('stash'), icon: 'stash', run: () => void store.saveStash() },
+      ] satisfies Choice[] : []),
+      { key: 'undo-discard', label: 'Bring back the last discarded changes', icon: 'undo', run: () => void store.undoDiscard() },
       { key: 'open', label: 'Open a repository…', hint: keys.label('open'), icon: 'folder', run: () => void store.pickRepo() },
       store.account
         ? { key: 'sign-out', label: 'Sign out of GitHub', hint: store.account.login, icon: 'user', run: () => void store.signOut() }

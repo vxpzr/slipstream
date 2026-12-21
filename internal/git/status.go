@@ -23,6 +23,7 @@ type Status struct {
 	Upstream   string `json:"upstream"`
 	Ahead      int    `json:"ahead"`
 	Behind     int    `json:"behind"`
+	Stashes    int    `json:"stashes"` // older versions of Git leave this at 0
 	HasRemote  bool   `json:"hasRemote"`
 	Operation  string `json:"operation"` // merge, rebase, cherry-pick or revert in progress
 	Staged     []File `json:"staged"`
@@ -35,7 +36,7 @@ func (r *Repo) Status(ctx context.Context) (*Status, error) {
 	var remotesErr error
 	var wg sync.WaitGroup
 	wg.Go(func() { remotes, remotesErr = r.read(ctx, "remote") })
-	res, err := r.read(ctx, "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all")
+	res, err := r.read(ctx, "status", "--porcelain=v2", "--branch", "--show-stash", "-z", "--untracked-files=all")
 	wg.Wait()
 	if err != nil {
 		return nil, err
@@ -128,6 +129,8 @@ func parseBranchHeader(s *Status, rec string) {
 		}
 	case "branch.upstream":
 		s.Upstream = f[2]
+	case "stash":
+		s.Stashes, _ = strconv.Atoi(f[2])
 	case "branch.ab":
 		if len(f) == 4 {
 			s.Ahead, _ = strconv.Atoi(strings.TrimPrefix(f[2], "+"))

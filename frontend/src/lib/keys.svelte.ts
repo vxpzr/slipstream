@@ -23,6 +23,7 @@ export const commands: Command[] = [
   { id: 'submit', group: 'Changes and comments', label: 'Commit, or send a comment', standard: 'Mod+Enter', when: onChanges, run: () => void store.commitStaged() },
   { id: 'stage-all', group: 'Changes and comments', label: 'Stage all files', standard: 'Mod+Shift+A', when: onChanges, run: () => void store.setStaged(store.status?.unstaged ?? [], true) },
   { id: 'unstage-all', group: 'Changes and comments', label: 'Unstage all files', standard: 'Mod+Shift+U', when: onChanges, run: () => void store.setStaged(store.status?.staged ?? [], false) },
+  { id: 'stash', group: 'Changes and comments', label: 'Stash all changes', standard: 'Mod+Shift+S', when: () => store.files().length > 0, run: () => void store.saveStash() },
   { id: 'new-pull', group: 'Syncing', label: 'New pull request', standard: 'Mod+Shift+N', when: () => hasRemote() && !!store.account, run: () => (pulls.creating = true) },
   { id: 'fetch', group: 'Syncing', label: 'Fetch', standard: 'Mod+Shift+T', when: hasRemote, run: () => void store.runSync('fetch') },
   { id: 'pull', group: 'Syncing', label: 'Pull', standard: 'Mod+Shift+P', when: hasRemote, run: () => void store.runSync('pull') },

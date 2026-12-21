@@ -167,6 +167,50 @@ func (s *RepoService) Unstage(ctx context.Context, repo string, paths []string) 
 	return s.do(repo, func(r *git.Repo) error { return r.Unstage(ctx, paths) })
 }
 
+func (s *RepoService) StageLines(ctx context.Context, repo string, file git.File, staged bool, tag string, lines []int) error {
+	return s.do(repo, func(r *git.Repo) error { return r.StageLines(ctx, file, staged, tag, lines) })
+}
+
+func (s *RepoService) Discard(ctx context.Context, repo string, files []git.File) (string, error) {
+	return with(s, repo, func(r *git.Repo) (string, error) { return r.Discard(ctx, files) })
+}
+
+func (s *RepoService) DiscardLines(ctx context.Context, repo string, file git.File, tag string, lines []int) (string, error) {
+	return with(s, repo, func(r *git.Repo) (string, error) { return r.DiscardLines(ctx, file, tag, lines) })
+}
+
+func (s *RepoService) UndoDiscard(repo, id string) (int, error) {
+	return with(s, repo, func(r *git.Repo) (int, error) { return r.UndoDiscard(id) })
+}
+
+func (s *RepoService) Stashes(ctx context.Context, repo string) ([]git.Stash, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.Stash, error) { return r.Stashes(ctx) })
+}
+
+func (s *RepoService) StashFiles(ctx context.Context, repo string, stash git.Stash) ([]git.File, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.File, error) { return r.StashFiles(ctx, stash) })
+}
+
+func (s *RepoService) StashDiff(ctx context.Context, repo string, stash git.Stash, file git.File) (*git.Diff, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Diff, error) { return r.StashDiff(ctx, stash, file) })
+}
+
+func (s *RepoService) StashSave(ctx context.Context, repo, message string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.StashSave(ctx, message) })
+}
+
+func (s *RepoService) StashRestore(ctx context.Context, repo, hash string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.StashRestore(ctx, hash) })
+}
+
+func (s *RepoService) StashDrop(ctx context.Context, repo, hash string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.StashDrop(ctx, hash) })
+}
+
+func (s *RepoService) StashKeep(ctx context.Context, repo string, stash git.Stash) error {
+	return s.do(repo, func(r *git.Repo) error { return r.StashKeep(ctx, stash) })
+}
+
 func (s *RepoService) Commit(ctx context.Context, repo, summary, body string) (string, error) {
 	return with(s, repo, func(r *git.Repo) (string, error) { return r.Commit(ctx, summary, body) })
 }

@@ -49,7 +49,13 @@ Slipstream has only been tested on Windows so far. macOS and Linux are planned.
 
 That top right button always shows the next useful step: Fetch, Pull, Push or Publish.
 
-Made a mistake? Click **Undo** in the message that pops up after you commit. It only stays for a few seconds, and it works until you push.
+**Commit part of a file:** click a line number, or drag over several, then click **Stage**.
+
+**Throw changes away:** point at a file and click the arrow beside it. Slipstream keeps a copy for 30 days. To get the latest one back, press `Ctrl` `K` and choose **Bring back the last discarded changes**.
+
+**Put changes aside:** press `Ctrl` `Shift` `S` to stash them. They wait at the bottom of **Changes** until you bring them back.
+
+Committed by mistake? Click **Undo** in the message that pops up after you commit. It only stays for a few seconds, and it works until you push.
 
 ### Shortcuts
 
@@ -59,6 +65,7 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 | `Ctrl` `1` to `4` | Switch between Inbox, Changes, History and Pull requests |
 | `Ctrl` `O` | Open a repository |
 | `Ctrl` `Enter` | Commit, or send a comment |
+| `Ctrl` `Shift` `S` | Stash all changes |
 | `Ctrl` `Shift` `N` | New pull request |
 | `Ctrl` `,` | Settings, where you can see and change every shortcut |
 | `↑` `↓` | Move through a list |
@@ -69,9 +76,11 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 | Ready | Coming next |
 |---|---|
 | View changes and commit them | Fork and clone repositories |
-| Undo a commit | Commit single lines, discard and stash |
-| Browse history | Merge and rebase |
-| Create and switch branches | Syntax highlighting |
+| Commit only the lines you pick | Merge and rebase |
+| Undo a commit or a discard | Syntax highlighting |
+| Stash changes for later | |
+| Browse history | |
+| Create and switch branches | |
 | Fetch, pull, push and publish | |
 | Sign in to GitHub | |
 | Create, review and merge pull requests | |
