@@ -14,6 +14,7 @@ const hasRemote = () => !!store.status?.hasRemote
 export const commands: Command[] = [
   { id: 'palette', group: 'General', label: 'Search commands', standard: 'Mod+K', run: () => store.togglePalette() },
   { id: 'open', group: 'General', label: 'Open a repository', standard: 'Mod+O', run: () => void store.pickRepo() },
+  { id: 'clone', group: 'General', label: 'Clone a repository', standard: 'Mod+Shift+O', run: () => (store.cloning = { open: true, busy: false }) },
   { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true) } },
   { id: 'settings', group: 'General', label: 'Settings', standard: 'Mod+Comma', run: show('settings') },
   { id: 'inbox', group: 'Go to', label: 'Inbox', standard: 'Mod+1', run: show('inbox') },
@@ -25,6 +26,7 @@ export const commands: Command[] = [
   { id: 'unstage-all', group: 'Changes and comments', label: 'Unstage all files', standard: 'Mod+Shift+U', when: onChanges, run: () => void store.setStaged(store.status?.staged ?? [], false) },
   { id: 'stash', group: 'Changes and comments', label: 'Stash all changes', standard: 'Mod+Shift+S', when: () => store.files().length > 0, run: () => void store.saveStash() },
   { id: 'new-pull', group: 'Syncing', label: 'New pull request', standard: 'Mod+Shift+N', when: () => hasRemote() && !!store.account, run: () => (pulls.creating = true) },
+  { id: 'join', group: 'Syncing', label: 'Merge or rebase', standard: 'Mod+Shift+M', when: () => store.canJoin, run: () => (store.combining = 'merge') },
   { id: 'fetch', group: 'Syncing', label: 'Fetch', standard: 'Mod+Shift+T', when: hasRemote, run: () => void store.runSync('fetch') },
   { id: 'pull', group: 'Syncing', label: 'Pull', standard: 'Mod+Shift+P', when: hasRemote, run: () => void store.runSync('pull') },
   { id: 'push', group: 'Syncing', label: 'Push', standard: 'Mod+P', when: hasRemote, run: () => void store.runSync('push') },

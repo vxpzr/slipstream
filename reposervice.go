@@ -24,10 +24,13 @@ type RepoService struct {
 	app     *application.App
 	initial string
 
-	mu      sync.Mutex
-	open    map[string]*git.Repo
-	recents []RepoInfo
-	reopen  func() bool // whether to open the last repository at launch
+	mu          sync.Mutex
+	open        map[string]*git.Repo
+	recents     []RepoInfo
+	clone       CloneState
+	cancelClone context.CancelFunc // set while cloning
+
+	reopen func() bool // whether to open the last repository at launch
 }
 
 type RepoInfo struct {
@@ -249,6 +252,58 @@ func (s *RepoService) Fetch(ctx context.Context, repo string) error {
 
 func (s *RepoService) Pull(ctx context.Context, repo string) error {
 	return s.do(repo, func(r *git.Repo) error { return r.Pull(ctx) })
+}
+
+func (s *RepoService) PullWith(ctx context.Context, repo string, rebase bool) (*git.Outcome, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.PullWith(ctx, rebase) })
+}
+
+func (s *RepoService) Merge(ctx context.Context, repo, name string, remote bool) (*git.Outcome, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.Merge(ctx, name, remote) })
+}
+
+func (s *RepoService) Rebase(ctx context.Context, repo, name string, remote bool) (*git.Outcome, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.Rebase(ctx, name, remote) })
+}
+
+func (s *RepoService) Compare(ctx context.Context, repo, name string, remote bool) (*git.Distance, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Distance, error) { return r.Compare(ctx, name, remote) })
+}
+
+func (s *RepoService) Continue(ctx context.Context, repo string) (*git.Outcome, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.Continue(ctx) })
+}
+
+func (s *RepoService) Abort(ctx context.Context, repo string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Abort(ctx) })
+}
+
+func (s *RepoService) UndoMove(ctx context.Context, repo, before, after string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.UndoMove(ctx, before, after) })
+}
+
+func (s *RepoService) Rewritten(ctx context.Context, repo string) (*git.Rewrite, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Rewrite, error) { return r.Rewritten(ctx) })
+}
+
+func (s *RepoService) ReplaceRemote(ctx context.Context, repo string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.ReplaceRemote(ctx) })
+}
+
+func (s *RepoService) Conflict(ctx context.Context, repo, file string) (*git.Conflict, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Conflict, error) { return r.Conflict(ctx, file) })
+}
+
+func (s *RepoService) Resolve(ctx context.Context, repo, file, tag string, choices []string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Resolve(ctx, file, tag, choices) })
+}
+
+func (s *RepoService) ResolveWhole(ctx context.Context, repo, file string, theirs bool) error {
+	return s.do(repo, func(r *git.Repo) error { return r.ResolveWhole(ctx, file, theirs) })
+}
+
+func (s *RepoService) Unresolve(ctx context.Context, repo, file string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Unresolve(ctx, file) })
 }
 
 func (s *RepoService) Push(ctx context.Context, repo string) error {

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { slide } from 'svelte/transition'
+  import ConflictView from '../lib/ConflictView.svelte'
   import DiffPane from '../lib/DiffPane.svelte'
   import FileRow from '../lib/FileRow.svelte'
   import Icon from '../lib/Icon.svelte'
@@ -7,7 +9,7 @@
   import Swap from '../lib/Swap.svelte'
   import type { Pick } from '../lib/DiffView.svelte'
   import { keys } from '../lib/keys.svelte'
-  import { appear } from '../lib/motion'
+  import { MOVE, appear, ms } from '../lib/motion'
   import { ago } from '../lib/time'
   import { store, stashName, type File, type Group, type Stash } from '../lib/store.svelte'
 
@@ -102,16 +104,18 @@
         {/snippet}
       </MotionList>
     </div>
-    <form onsubmit={(e) => { e.preventDefault(); void store.commitStaged() }}>
+    {#if !store.status?.operation}
+    <form transition:slide={{ duration: ms(MOVE) }} onsubmit={(e) => { e.preventDefault(); void store.commitStaged() }}>
       <input class="field" placeholder="Summary" aria-label="Commit summary" bind:value={store.summary} />
       <textarea class="field" rows="3" placeholder="Description (optional)" aria-label="Commit description" bind:value={store.body}></textarea>
       <button class="btn primary" title={keys.label('submit')} disabled={store.committing || !staged.length || !store.summary.trim()}><span class="truncate">{hint}</span></button>
     </form>
+    {/if}
   </section>
   <section class="detail">
-    <Swap value={store.stash} id={(s) => s?.hash ?? ''} duration={140}>
-      {#snippet children(s)}
-        {#if s}<StashView stash={s} />{:else}<DiffPane loaded={store.diff} {pick} empty={all.length ? 'Pick a file to see its changes' : ''} />{/if}
+    <Swap value={{ stash: store.stash, conflict: store.stash ? null : store.conflict }} id={(v) => v.stash?.hash ?? v.conflict?.id ?? ''} duration={140}>
+      {#snippet children(v)}
+        {#if v.stash}<StashView stash={v.stash} />{:else if v.conflict}<ConflictView path={v.conflict.path} conflict={v.conflict.conflict} />{:else}<DiffPane loaded={store.diff} {pick} empty={all.length ? 'Pick a file to see its changes' : ''} />{/if}
       {/snippet}
     </Swap>
   </section>

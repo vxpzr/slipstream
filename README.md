@@ -42,7 +42,7 @@ Slipstream has only been tested on Windows so far. macOS and Linux are planned.
 
 ## How to use it
 
-1. Click **Open repository** and choose a folder that uses Git.
+1. Click **Open repository** and choose a folder that uses Git. If you have none yet, press `Ctrl` `Shift` `O` to clone one from GitHub.
 2. In **Changes**, tick the files you want to save.
 3. Write a short summary and click **Commit**.
 4. Click the button in the top right to **Push** your work.
@@ -55,6 +55,8 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Put changes aside:** press `Ctrl` `Shift` `S` to stash them. They wait at the bottom of **Changes** until you bring them back.
 
+**Combine branches:** press `Ctrl` `Shift` `M`, pick a branch, then choose **Merge** or **Rebase**. If both branches changed the same lines, Slipstream shows the two versions and you click the one to keep. Click both to keep both. **Stop** puts everything back as it was.
+
 Committed by mistake? Click **Undo** in the message that pops up after you commit. It only stays for a few seconds, and it works until you push.
 
 ### Shortcuts
@@ -64,6 +66,8 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 | `Ctrl` `K` | Search for any command, branch or repository |
 | `Ctrl` `1` to `4` | Switch between Inbox, Changes, History and Pull requests |
 | `Ctrl` `O` | Open a repository |
+| `Ctrl` `Shift` `O` | Clone a repository |
+| `Ctrl` `Shift` `M` | Merge or rebase |
 | `Ctrl` `Enter` | Commit, or send a comment |
 | `Ctrl` `Shift` `S` | Stash all changes |
 | `Ctrl` `Shift` `N` | New pull request |
@@ -75,10 +79,12 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 | Ready | Coming next |
 |---|---|
-| View changes and commit them | Fork and clone repositories |
-| Commit only the lines you pick | Merge and rebase |
-| Undo a commit or a discard | Syntax highlighting |
+| View changes and commit them | Fork repositories |
+| Commit only the lines you pick | Syntax highlighting |
+| Undo a commit or a discard | |
 | Stash changes for later | |
+| Merge, rebase and fix conflicts | |
+| Clone repositories | |
 | Browse history | |
 | Create and switch branches | |
 | Fetch, pull, push and publish | |
@@ -95,7 +101,7 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 **"Git was not found."** Install Git, then restart Slipstream.
 
-**Pull says you and the remote both have new commits.** Slipstream can't combine them yet. Run `git pull --no-rebase` in a terminal, then carry on in the app.
+**A private repository "could not be found" when you clone it.** Slipstream uses Git's own sign-in for downloads. Check that `git clone` works for it in a terminal.
 
 ## For developers
 

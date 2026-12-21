@@ -106,6 +106,10 @@ func (s *PullService) MarkReady(ctx context.Context, id string) error {
 	return s.github.MarkReady(ctx, id)
 }
 
+func (s *PullService) Repos(ctx context.Context) ([]github.RepoSummary, error) {
+	return s.github.Repos(ctx)
+}
+
 func (s *PullService) Inbox(ctx context.Context) (*github.Inbox, error) { return s.github.Inbox(ctx) }
 
 func (s *PullService) MarkRead(ctx context.Context, ids []string) error {

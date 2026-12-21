@@ -26,6 +26,10 @@ type Status struct {
 	Stashes    int    `json:"stashes"` // older versions of Git leave this at 0
 	HasRemote  bool   `json:"hasRemote"`
 	Operation  string `json:"operation"` // merge, rebase, cherry-pick or revert in progress
+	Merging    string `json:"merging"`   // the other branch, during a merge
+	Rebasing   string `json:"rebasing"`  // the branch being moved, during a rebase
+	Step       int    `json:"step"`      // which of its commits this is
+	Steps      int    `json:"steps"`
 	Staged     []File `json:"staged"`
 	Unstaged   []File `json:"unstaged"`
 	Conflicted []File `json:"conflicted"`
@@ -46,7 +50,7 @@ func (r *Repo) Status(ctx context.Context) (*Status, error) {
 		return nil, remotesErr
 	}
 	s.HasRemote = strings.TrimSpace(remotes.out) != ""
-	s.Operation = r.operation()
+	r.describe(s)
 	return s, nil
 }
 

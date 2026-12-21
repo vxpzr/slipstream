@@ -191,7 +191,7 @@ func (r *Repo) Fetch(ctx context.Context) error {
 func (r *Repo) Pull(ctx context.Context) error {
 	err := r.change(ctx, slowTimeout, "", "pull", "--ff-only")
 	if err != nil && (strings.Contains(err.Error(), "Not possible to fast-forward") || strings.Contains(err.Error(), "Diverging branches")) {
-		return errors.New("You and the remote both have new commits. Merge or rebase to combine them.")
+		return errors.New("You and the remote both have new commits. Choose how to combine them.")
 	}
 	return err
 }

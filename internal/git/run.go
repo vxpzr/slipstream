@@ -70,6 +70,21 @@ func run(ctx context.Context, dir string, timeout time.Duration, stdin string, a
 	return runWith(ctx, "git", dir, timeout, stdin, args...)
 }
 
+func environment(command string) []string {
+	literal := "1" // a file named "*.go" means that file
+	if command == "stash" {
+		literal = "0" // stash uses a pattern of its own to clear away new files
+	}
+	return append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0", // there is no terminal to answer in
+		"GIT_OPTIONAL_LOCKS=0",  // background reads must not block the user's own commands
+		"GIT_LITERAL_PATHSPECS="+literal,
+		"GIT_EDITOR=:", // keep the messages Git suggests, because there is no editor to show
+		"GIT_SEQUENCE_EDITOR=:",
+		"LC_ALL=C",
+	)
+}
+
 func runWith(ctx context.Context, program, dir string, timeout time.Duration, stdin string, args ...string) (result, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -77,16 +92,7 @@ func runWith(ctx context.Context, program, dir string, timeout time.Duration, st
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 2 * time.Second
-	literal := "1" // a file named "*.go" means that file
-	if args[0] == "stash" {
-		literal = "0" // stash uses a pattern of its own to clear away new files
-	}
-	cmd.Env = append(os.Environ(),
-		"GIT_TERMINAL_PROMPT=0", // there is no terminal to answer in
-		"GIT_OPTIONAL_LOCKS=0",  // background reads must not block the user's own commands
-		"GIT_LITERAL_PATHSPECS="+literal,
-		"LC_ALL=C",
-	)
+	cmd.Env = environment(args[0])
 	hideWindow(cmd)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)

@@ -11,12 +11,14 @@
   const repoChoices = $derived<Choice[]>([
     ...store.recents.map((r): Choice => ({ key: r.path, label: r.name, hint: r.path, icon: 'repo', current: r.path === store.repo?.path, run: () => void store.openRepo(r.path) })),
     { key: 'open', label: 'Open a repository…', icon: 'folder', run: () => void store.pickRepo() },
+    { key: 'clone', label: 'Clone a repository…', icon: 'pull', run: () => (store.cloning = { open: true, busy: false }) },
   ])
-  const branchChoices = $derived(store.branches.map((b): Choice => ({
+  const branchChoices = $derived([...store.branches.map((b): Choice => ({
     key: `${b.remote}-${b.name}`, label: b.name, hint: b.remote ? 'remote' : undefined, icon: 'branch', current: b.current,
     run: () => { if (!b.current) void store.switchBranch(b) },
-  })))
-  const branch = $derived(store.status?.branch || (store.status?.head ? `Detached at ${store.status.head.slice(0, 7)}` : '…'))
+  })),
+    ...(store.canJoin ? [{ key: 'join', label: `Merge or rebase ${store.status!.branch}…`, icon: 'pulls', run: () => (store.combining = 'merge') } satisfies Choice] : [])])
+  const branch = $derived(store.status?.branch || (store.status?.head ? (store.status.rebasing || `Detached at ${store.status.head.slice(0, 7)}`) : '…'))
   const sync = $derived(store.sync)
   const face = $derived(store.syncing ? { ...sync, label: { fetch: 'Fetching', pull: 'Pulling', push: 'Pushing' }[sync.action], count: 0 } : sync)
 
@@ -41,7 +43,6 @@
   <Menu icon="branch" title="Branch" label={branch}>
     {#snippet children(close)}<Picker choices={branchChoices} placeholder="Find or create a branch" extra={create} onpick={close} />{/snippet}
   </Menu>
-  {#if store.status?.operation}<span class="operation">{store.status.operation} in progress</span>{/if}
   <button class="palette muted" onclick={() => store.togglePalette()}>Search commands{#if keys.label('palette')}<kbd>{keys.label('palette')}</kbd>{/if}</button>
   <button class={['btn', 'sync', { primary: sync.enabled && sync.label !== 'Fetch', busy: store.syncing }]}
     disabled={!sync.enabled || store.syncing} onclick={press}>
@@ -57,7 +58,6 @@
   header { flex: none; height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); --wails-draggable: drag; }
   .controls { padding-right: 138px; }
   header > :global(*) { --wails-draggable: no-drag; }
-  .operation { margin-left: 8px; color: var(--warn); white-space: nowrap; }
   .palette { margin-left: auto; margin-right: 8px; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 7px; white-space: nowrap; transition: background var(--quick); }
   .palette:hover { background: var(--raised); }
   kbd { font: 11px var(--sans); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }

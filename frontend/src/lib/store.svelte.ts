@@ -1,13 +1,14 @@
 import { AccountService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Branch, Commit, Diff, DiffLine, File, Stash, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
+import type { Branch, Commit, Conflict, Diff, DiffLine, File, Outcome, Stash, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
 
-export type { Branch, Commit, Diff, DiffLine, File, RepoInfo, Stash, Status }
+export type { Branch, Commit, Conflict, Diff, DiffLine, File, RepoInfo, Stash, Status }
 export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'settings'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
+export type Side = 'ours' | 'theirs'
 export type Toast = { id: number; text: string; error: boolean; action?: { label: string; run: () => void } }
 export type LoadedDiff = { id: string; path: string; diff: Diff }
 
@@ -29,6 +30,17 @@ class Store {
 
   selected = $state.raw<Selection | null>(null)
   diff = $state.raw<LoadedDiff | null>(null)
+  /** The open file, if it has conflicts. */
+  conflict = $state.raw<{ id: string; path: string; conflict: Conflict } | null>(null)
+  /** Sides picked so far, by file and version, so that looking elsewhere does not lose them. */
+  #choices = $state.raw<Record<string, Side[][]>>({})
+  joining = $state(false)
+  stopping = $state(false)
+  combining = $state<null | 'pull' | 'merge' | 'rebase'>(null)
+  /** Set before the pull dialog opens. */
+  rewrite = $state.raw({ possible: false, others: 0 })
+  cloning = $state.raw({ open: false, busy: false })
+
   stashes = $state.raw<Stash[]>([])
   /** The open stash. While there is one, it is shown in place of the selected file. */
   stash = $state.raw<Stash | null>(null)
@@ -119,6 +131,8 @@ class Store {
     this.stash = this.stashFiles = this.stashFile = this.stashDiff = null
     this.commits = commits ?? []
     this.allLoaded = this.commits.length < PAGE
+    this.conflict = null
+    this.#choices = {}
     this.selected = this.diff = this.commit = this.commitFiles = this.commitFile = this.commitDiff = null
     this.summary = this.body = ''
     this.#keepSelection([])
@@ -213,15 +227,23 @@ class Store {
     const sel = this.selected
     const file = sel && this.files().find((f) => f.path === sel.path && f.group === sel.group)
     if (!repo || !file) {
-      this.diff = null
+      this.diff = this.conflict = null
       return
     }
     try {
       const { path, orig, kind, group } = file
       const id = `${repo.path}|${group}|${path}`
+      if (group === 'conflicted') {
+        const conflict = await api.Conflict(repo.path, path)
+        if (repo !== this.repo || sel !== this.selected || !conflict) return
+        if (this.conflict?.id !== id || this.conflict.conflict.tag !== conflict.tag) this.conflict = { id, path, conflict }
+        this.diff = null
+        return
+      }
       const known = this.diff?.id === id ? this.diff.diff.tag : ''
       const diff = await api.Diff(repo.path, { path, orig, kind }, group === 'staged', known)
       if (repo !== this.repo || sel !== this.selected || !diff) return
+      this.conflict = null
       if (!diff.unchanged) this.diff = { id, path, diff }
     } catch (e) {
       if (sel === this.selected && repo === this.repo) this.fail(e)
@@ -321,6 +343,108 @@ class Store {
   async undoDiscard(id = '') {
     const done = await this.#change((repo) => api.UndoDiscard(repo.path, id))
     if (done) this.toast(done.value === 1 ? 'Brought the changes back' : `Brought back ${done.value} files`)
+  }
+
+  // --- Merging and rebasing
+
+  async #askHowToPull() {
+    const repo = this.repo
+    if (!repo) return
+    const found = await api.Rewritten(repo.path).catch(() => null)
+    if (repo !== this.repo) return
+    this.rewrite = found ?? { possible: false, others: 0 }
+    this.combining = 'pull'
+  }
+
+  /** Runs something that joins histories, then says how it went. */
+  async #join(done: string, run: (repo: RepoInfo) => PromiseLike<Outcome | null>): Promise<boolean> {
+    if (this.joining) return false
+    this.joining = true
+    const from = this.repo
+    const result = await this.#change(run)
+    this.joining = false
+    const outcome = result?.value
+    if (!outcome) return false
+    this.combining = null
+    if (from !== this.repo) return true
+    if (outcome.state === 'conflicts') {
+      this.view = 'changes'
+      this.stash = null
+      const first = this.status?.conflicted?.[0]
+      if (first) this.select({ path: first.path, group: 'conflicted' })
+    } else if (outcome.state === 'current') this.toast('Already up to date')
+    else this.toast(done, { label: 'Undo', run: () => { if (from === this.repo) void this.#undoMove(outcome) } })
+    return true
+  }
+
+  async #undoMove(outcome: Outcome) {
+    if (await this.#change((repo) => api.UndoMove(repo.path, outcome.before, outcome.after))) this.toast('Your branch is back where it was')
+  }
+
+  join(how: 'merge' | 'rebase', b: Branch) {
+    const run = how === 'merge' ? api.Merge : api.Rebase
+    return this.#join(how === 'merge' ? `Merged ${b.name}` : `Rebased onto ${b.name}`, (repo) => run(repo.path, b.name, b.remote))
+  }
+
+  pullWith(rebase: boolean) {
+    return this.#join(rebase ? 'Pulled, with your commits on top' : 'Pulled and merged', (repo) => api.PullWith(repo.path, rebase))
+  }
+
+  async replaceRemote() {
+    if (this.joining) return
+    const name = this.status?.upstream
+    this.joining = true
+    const done = await this.#change((repo) => api.ReplaceRemote(repo.path))
+    this.joining = false
+    if (!done) return
+    this.combining = null
+    this.toast(`Replaced ${name}`)
+  }
+
+  carryOn() {
+    const what = this.status?.operation
+    return this.#join(what === 'merge' ? 'Merge finished' : what === 'rebase' ? 'Rebase finished' : 'Finished', (repo) => api.Continue(repo.path))
+  }
+
+  async abort() {
+    this.stopping = false
+    if (await this.#change((repo) => api.Abort(repo.path))) this.toast('Stopped. Your branch is back where it was.')
+  }
+
+  choicesFor(path: string, c: Conflict): Side[][] {
+    return this.#choices[`${path}|${c.tag}`] ?? Array.from({ length: c.open }, () => [])
+  }
+
+  choose(path: string, c: Conflict, choices: Side[][]) {
+    this.#choices = { ...this.#choices, [`${path}|${c.tag}`]: choices }
+  }
+
+  async resolve(path: string, c: Conflict) {
+    const picks = this.choicesFor(path, c).map((p) => (p.length === 2 ? (p[0] === 'ours' ? 'both' : 'flipped') : (p[0] ?? '')))
+    this.#resolved(path, await this.#change((repo) => api.Resolve(repo.path, path, c.tag, picks)))
+  }
+
+  async resolveWhole(path: string, theirs: boolean) {
+    this.#resolved(path, await this.#change((repo) => api.ResolveWhole(repo.path, path, theirs)))
+  }
+
+  #resolved(path: string, done: unknown) {
+    if (!done) return
+    const next = this.status?.conflicted?.[0]
+    if (next) this.select({ path: next.path, group: 'conflicted' })
+    const from = this.repo
+    this.toast(`Resolved ${path.slice(path.lastIndexOf('/') + 1)}`, { label: 'Undo', run: () => { if (from === this.repo) void this.#unresolve(path) } })
+  }
+
+  async #unresolve(path: string) {
+    if (await this.#change((repo) => api.Unresolve(repo.path, path))) this.select({ path, group: 'conflicted' })
+  }
+
+  // --- Cloning
+
+  showCloned(repo: RepoInfo) {
+    this.view = 'changes'
+    return this.#show(repo)
   }
 
   // --- Stashes
@@ -491,9 +615,16 @@ class Store {
     await this.refresh()
   }
 
+  /** Whether there is a branch here, and another to merge or rebase with. */
+  get canJoin(): boolean {
+    const s = this.status
+    return !!s?.branch && !!s.head && !s.operation && this.branches.length > 1
+  }
+
   /** The one sync button: what it should do right now. */
   get sync(): { label: string; action: 'fetch' | 'pull' | 'push'; count: number; enabled: boolean } {
     const s = this.status
+    if (s?.operation) return { label: 'Fetch', action: 'fetch', count: 0, enabled: s.hasRemote }
     if (!s?.hasRemote) return { label: 'No remote', action: 'fetch', count: 0, enabled: false }
     if (s.branch && s.head && !s.upstream) return { label: 'Publish branch', action: 'push', count: 0, enabled: true }
     if (s.behind > 0) return { label: 'Pull', action: 'pull', count: s.behind, enabled: true }
@@ -505,6 +636,10 @@ class Store {
   async runSync(action: 'fetch' | 'pull' | 'push'): Promise<boolean> {
     const repo = this.repo
     if (!repo || this.syncing) return false
+    if (action === 'pull' && this.status?.ahead && this.status.behind) {
+      await this.#askHowToPull()
+      return false
+    }
     let worked = true
     this.syncing = true
     this.#fetchedAt.set(repo.path, Date.now())
@@ -513,11 +648,13 @@ class Store {
       await { fetch: api.Fetch, pull: api.Pull, push: api.Push }[action](repo.path)
     } catch (e) {
       worked = false
-      this.fail(e)
+      // The pull itself may be what found the other side's commits.
+      if (!message(e).includes('both have new commits')) this.fail(e)
     } finally {
       this.syncing = false
     }
     await this.refresh()
+    if (!worked && action === 'pull' && repo === this.repo && this.status?.ahead && this.status.behind) await this.#askHowToPull()
     return worked
   }
 

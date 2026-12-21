@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
+  import Clone from './lib/Clone.svelte'
+  import Combine from './lib/Combine.svelte'
+  import OperationBar from './lib/OperationBar.svelte'
   import MergeDialog from './lib/MergeDialog.svelte'
   import NewPull from './lib/NewPull.svelte'
   import Palette from './lib/Palette.svelte'
@@ -32,9 +35,9 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.stopping || store.cloning.open) return
     if (store.palette && command.id !== 'palette') return
-    if (!store.repo && command.id !== 'open') return
+    if (!store.repo && command.id !== 'open' && command.id !== 'clone') return
     e.preventDefault()
     if (!e.repeat) command.run()
   }
@@ -50,6 +53,7 @@
           <Sidebar />
           <div class="main">
             <TopBar />
+            <OperationBar />
             <main>
               <Swap value={`${store.view === 'inbox' ? '' : store.repo?.path}|${store.view}`} id={(v) => v} y={8}>
                 {#snippet children(v)}
@@ -70,6 +74,7 @@
           <strong>Open a repository to get started</strong>
           Choose any folder on this computer that uses Git.
           <button class="btn primary first" onclick={() => store.pickRepo()}>Open repository</button>
+          <button class="btn second" onclick={() => (store.cloning = { open: true, busy: false })}>Clone from GitHub</button>
         </div>
       {/if}
     {/snippet}
@@ -79,6 +84,8 @@
 {#if store.signingIn}<SignIn />{/if}
 {#if shared.merging}<MergeDialog {...shared.merging} />{/if}
 {#if pulls.creating}<NewPull />{/if}
+{#if store.combining}<Combine />{/if}
+{#if store.cloning.open}<Clone />{/if}
 {#if store.palette}<Palette />{/if}
 <Toasts />
 {#if !isMac}<WindowControls />{/if}
@@ -88,5 +95,6 @@
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   main { flex: 1; min-height: 0; }
   .handle { position: absolute; inset: 0 0 auto; height: 52px; --wails-draggable: drag; }
+  .second { margin-top: 4px; }
   .first { margin-top: 14px; }
 </style>
