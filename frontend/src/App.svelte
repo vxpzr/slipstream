@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import MergeDialog from './lib/MergeDialog.svelte'
+  import NewPull from './lib/NewPull.svelte'
   import Palette from './lib/Palette.svelte'
   import Sidebar from './lib/Sidebar.svelte'
   import SignIn from './lib/SignIn.svelte'
@@ -25,7 +26,7 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || pulls.merging !== null) return
+    if (store.signingIn || pulls.merging !== null || pulls.creating) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && command.id !== 'open') return
     e.preventDefault()
@@ -75,6 +76,7 @@
 
 {#if store.signingIn}<SignIn />{/if}
 {#if pulls.merging !== null}<MergeDialog number={pulls.merging} />{/if}
+{#if pulls.creating}<NewPull />{/if}
 {#if store.palette}<Palette />{/if}
 <Toasts />
 {#if !isMac}<WindowControls />{/if}

@@ -15,6 +15,7 @@
     close: 'M6 6l12 12M18 6 6 18',
     user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6',
     settings: 'M4 7.500h8M18 7.500h2M4 16.500h2M12 16.500h8M15 10.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 19.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
     folder: 'M3 6h6l2 2.500h10V19H3z',
   }
   export type IconName = keyof typeof paths

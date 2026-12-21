@@ -1,10 +1,10 @@
 import { AccountService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Branch, Commit, Diff, File, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
+import type { Branch, Commit, Diff, DiffLine, File, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
 
-export type { Branch, Commit, Diff, File, RepoInfo, Status }
+export type { Branch, Commit, Diff, DiffLine, File, RepoInfo, Status }
 export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'settings'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
@@ -342,20 +342,24 @@ class Store {
     return { label: 'Fetch', action: 'fetch', count: 0, enabled: true }
   }
 
-  async runSync(action: 'fetch' | 'pull' | 'push') {
+  /** Returns whether it worked. */
+  async runSync(action: 'fetch' | 'pull' | 'push'): Promise<boolean> {
     const repo = this.repo
-    if (!repo || this.syncing) return
+    if (!repo || this.syncing) return false
+    let worked = true
     this.syncing = true
     this.#fetchedAt.set(repo.path, Date.now())
     try {
       await this.#fetching
       await { fetch: api.Fetch, pull: api.Pull, push: api.Push }[action](repo.path)
     } catch (e) {
+      worked = false
       this.fail(e)
     } finally {
       this.syncing = false
     }
     await this.refresh()
+    return worked
   }
 
   /** Fetches on the schedule in Settings. Failing is fine: there is always a next time. */

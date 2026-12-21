@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -13,28 +14,47 @@ type Slug struct {
 	Name  string `json:"name"`
 }
 
-// GitHub finds the repository's page on GitHub, or nil if it has none. In a fork,
-// "upstream" is where pull requests are usually opened, so it wins over "origin".
-func (r *Repo) GitHub(ctx context.Context) (*Slug, error) {
+// slugOf is replaced in tests, where folders stand in for GitHub.
+var slugOf = parseGitHub
+
+type githubRemote struct {
+	name, address string
+	slug          Slug
+}
+
+// githubRemotes lists the remotes on GitHub, most likely home of pull requests first.
+// In a fork that is "upstream", so it comes before "origin".
+func (r *Repo) githubRemotes(ctx context.Context) ([]githubRemote, error) {
 	res, err := r.read(ctx, "remote", "-v")
 	if err != nil {
 		return nil, err
 	}
-	var best *Slug
-	rank := 0
+	var out []githubRemote
 	for line := range strings.SplitSeq(res.out, "\n") {
 		name, rest, _ := strings.Cut(strings.TrimSpace(line), "\t")
-		address, isFetch := strings.CutSuffix(rest, " (fetch)")
-		if !isFetch {
-			continue
-		}
-		slug := parseGitHub(address)
-		score := map[string]int{"upstream": 3, "origin": 2}[name]
-		if slug != nil && max(score, 1) > rank {
-			best, rank = slug, max(score, 1)
+		// Partial clones add a note after "(fetch)".
+		address, _, isFetch := strings.Cut(rest, " (fetch)")
+		if slug := slugOf(address); isFetch && slug != nil {
+			out = append(out, githubRemote{name, address, *slug})
 		}
 	}
-	return best, nil
+	rank := map[string]int{"upstream": -2, "origin": -1}
+	slices.SortStableFunc(out, func(a, b githubRemote) int { return rank[a.name] - rank[b.name] })
+	return out, nil
+}
+
+// GitHub finds the repository's page on GitHub, or nil if it has none.
+func (r *Repo) GitHub(ctx context.Context) (*Slug, error) {
+	remotes, err := r.githubRemotes(ctx)
+	if err != nil || len(remotes) == 0 {
+		return nil, err
+	}
+	return &remotes[0].slug, nil
+}
+
+// Same reports whether both name one repository. GitHub ignores case.
+func (s Slug) Same(other Slug) bool {
+	return strings.EqualFold(s.Owner, other.Owner) && strings.EqualFold(s.Name, other.Name)
 }
 
 var (

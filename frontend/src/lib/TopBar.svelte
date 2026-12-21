@@ -4,6 +4,7 @@
   import Picker, { type Choice } from './Picker.svelte'
   import Swap from './Swap.svelte'
   import { keys } from './keys.svelte'
+  import { pulls } from './pulls.svelte'
   import { store } from './store.svelte'
   import { isMac } from './WindowControls.svelte'
 
@@ -18,6 +19,13 @@
   const branch = $derived(store.status?.branch || (store.status?.head ? `Detached at ${store.status.head.slice(0, 7)}` : '…'))
   const sync = $derived(store.sync)
   const face = $derived(store.syncing ? { ...sync, label: { fetch: 'Fetching', pull: 'Pulling', push: 'Pushing' }[sync.action], count: 0 } : sync)
+
+  async function press() {
+    const fresh = sync.action === 'push' && !store.status?.upstream
+    const name = store.status?.branch
+    if (!(await store.runSync(sync.action)) || !fresh || !store.account || name === 'main' || name === 'master') return
+    store.toast(`Published ${name}`, { label: 'New pull request', run: () => (pulls.creating = true) })
+  }
 
   function create(name: string): Choice | null {
     const clean = name.replace(/\s+/g, '-')
@@ -36,7 +44,7 @@
   {#if store.status?.operation}<span class="operation">{store.status.operation} in progress</span>{/if}
   <button class="palette muted" onclick={() => store.togglePalette()}>Search commands{#if keys.label('palette')}<kbd>{keys.label('palette')}</kbd>{/if}</button>
   <button class={['btn', 'sync', { primary: sync.enabled && sync.label !== 'Fetch', busy: store.syncing }]}
-    disabled={!sync.enabled || store.syncing} onclick={() => store.runSync(sync.action)}>
+    disabled={!sync.enabled || store.syncing} onclick={press}>
     <Swap value={face} id={(f) => f.label} y={6}>
       {#snippet children(f)}
         <span class="face"><Icon name={f.action} />{f.label}{#if f.count}<b>{f.count}</b>{/if}</span>

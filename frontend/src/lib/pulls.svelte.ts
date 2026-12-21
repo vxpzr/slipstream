@@ -7,6 +7,8 @@ export type { Pull, PullDetail, PullFiles }
 export type Filter = 'open' | 'closed'
 export type Tab = 'conversation' | 'files'
 export type Verdict = 'comment' | 'approve' | 'changes'
+/** A line of a file in a pull request. Old lines are on the LEFT side. */
+export type Spot = { path: string; side: 'LEFT' | 'RIGHT'; line: number }
 export type Draft = { text: string; verdict: Verdict }
 type List = { pulls: Pull[]; total: number; next: string }
 
@@ -36,6 +38,13 @@ class Pulls {
   drafts = $state.raw<Record<string, Draft>>({})
   busy = $state(false)
   merging = $state<number | null>(null)
+  switching = $state(false)
+  /** The line whose conversation is open. */
+  spot = $state.raw<Spot | null>(null)
+  /** Whether the new pull request window is open, and words left in it, by repository and branch. */
+  creating = $state(false)
+  unsent = $state.raw<Record<string, { title: string; body: string; draft: boolean }>>({})
+  #wanted: number | null = null
 
   #key = ''
   #session = 0 // changes with the repository or account, so late answers are dropped
@@ -57,7 +66,7 @@ class Pulls {
     this.lists = {}
     this.listError = ''
     this.loading = false
-    this.selected = this.merging = null
+    this.selected = this.merging = this.spot = null
     this.known = {}
     this.details = {}
     this.files = {}
@@ -103,7 +112,9 @@ class Pulls {
       this.listError = ''
       this.#setList(filter, list)
       if (this.selected === null) {
-        if (list.pulls[0]) void this.select(list.pulls[0].number)
+        const next = this.#wanted ?? list.pulls[0]?.number
+        this.#wanted = null
+        if (next) void this.select(next)
       } else void this.select(this.selected)
     } catch (e) {
       if (id !== this.#listId) return
@@ -160,6 +171,7 @@ class Pulls {
     const slug = this.slug
     if (!slug) return
     const id = ++this.#selectId
+    if (this.selected !== number) this.spot = null
     this.selected = number
     // Skip the ones passed over while an arrow key is held down.
     await new Promise((done) => setTimeout(done, wait))
@@ -189,13 +201,13 @@ class Pulls {
     }
   }
 
-  #draftKey = (number: number) => `${this.slug?.owner}/${this.slug?.name}#${number}`
+  #draftKey = (number: number | string) => `${this.slug?.owner}/${this.slug?.name}#${number}`
 
-  draft(number: number): Draft {
+  draft(number: number | string): Draft {
     return this.drafts[this.#draftKey(number)] ?? { text: '', verdict: 'comment' }
   }
 
-  setDraft(number: number, change: Partial<Draft>) {
+  setDraft(number: number | string, change: Partial<Draft>) {
     this.drafts = { ...this.drafts, [this.#draftKey(number)]: { ...this.draft(number), ...change } }
   }
 
@@ -206,13 +218,66 @@ class Pulls {
     const { text, verdict } = this.draft(number)
     if (!slug || !detail || this.busy || (verdict !== 'approve' && !text.trim())) return
     const key = this.#draftKey(number)
-    const done = { comment: 'Comment added', approve: `Approved #${number}`, changes: `Requested changes on #${number}` }[verdict]
+    const done = { comment: '', approve: `Approved #${number}`, changes: `Requested changes on #${number}` }[verdict]
     await this.#act(number, done, async () => {
       if (verdict === 'comment') await api.Comment(slug, number, text)
       else await api.Review(slug, number, detail.headSha, verdict, text)
       const { [key]: _, ...rest } = this.drafts
       this.drafts = rest
     })
+  }
+
+  spotKey = (number: number, s: Spot) => `${number}|${s.path}|${s.side}|${s.line}`
+
+  threadsAt(number: number, s: Spot) {
+    return (this.details[number]?.threads ?? []).filter((t) => t.path === s.path && t.line === s.line && t.side === s.side)
+  }
+
+  /** Comments on a line, or replies if there is already a conversation there. */
+  async sendLine(number: number, s: Spot) {
+    const slug = this.slug
+    const detail = this.details[number]
+    const key = this.#draftKey(this.spotKey(number, s))
+    const { text } = this.draft(this.spotKey(number, s))
+    if (!slug || !detail || this.busy || !text.trim()) return
+    const thread = this.threadsAt(number, s).at(-1)
+    await this.#act(number, '', async () => {
+      if (thread) await api.Reply(slug, number, thread.id, text)
+      else await api.CommentOnLine(slug, number, detail.headSha, s.path, s.side, s.line, text)
+      const { [key]: _, ...rest } = this.drafts
+      this.drafts = rest
+    })
+  }
+
+  /** Switches the repository on this computer to the pull request's branch. */
+  async checkout(number: number) {
+    const slug = this.slug
+    const detail = this.details[number]
+    const repo = store.repo
+    if (!slug || !detail || !repo || this.switching) return
+    this.switching = true
+    try {
+      const name = await api.Checkout(repo.path, slug, number, detail.headRepo, detail.headBranch)
+      store.toast(`Switched to ${name}`)
+    } catch (e) {
+      store.fail(e)
+    } finally {
+      this.switching = false
+    }
+    await store.refresh()
+  }
+
+  /** Shows a pull request, whichever view or filter is up. */
+  goTo(number: number) {
+    this.tab = 'conversation'
+    store.view = 'pulls'
+    if (!this.slug) {
+      this.#wanted = number
+      return
+    }
+    this.filter = 'open'
+    this.selected = number
+    void this.refresh()
   }
 
   /** Merges exactly the commit that was on screen when the user agreed to it. */
@@ -227,7 +292,7 @@ class Pulls {
     this.busy = true
     try {
       await run()
-      store.toast(done)
+      if (done) store.toast(done) // a comment shows up where it was written
     } catch (e) {
       store.fail(e)
       void this.#checkAccount()
@@ -242,6 +307,7 @@ class Pulls {
   }
 
   selectFile(number: number, path: string) {
+    if (this.spot?.path !== path) this.spot = null
     this.file = { ...this.file, [number]: path }
   }
 

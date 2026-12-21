@@ -52,7 +52,11 @@ type PullDetail struct {
 
 	HeadSHA string `json:"headSha"` // the commit being looked at
 	Mine    bool   `json:"mine"`
-	Merge   Merge  `json:"merge"`
+	// HeadRepo is where the branch lives, or nil if that repository was deleted.
+	HeadRepo   *git.Slug `json:"headRepo"`
+	HeadBranch string    `json:"headBranch"`
+	Threads    []Thread  `json:"threads"`
+	Merge      Merge     `json:"merge"`
 }
 
 // Merge is whether and how the signed-in user can merge a pull request.
@@ -83,6 +87,16 @@ type LineComment struct {
 	Path string `json:"path"`
 	Line int    `json:"line"` // 0 when the line is no longer in the diff
 	Body string `json:"body"`
+}
+
+// Thread is a conversation about one line of the diff. Old lines are on the LEFT side.
+type Thread struct {
+	ID       string  `json:"id"` // of its first comment, which is what replies are attached to
+	Path     string  `json:"path"`
+	Line     int     `json:"line"` // 0 when the line is no longer in the diff
+	Side     string  `json:"side"`
+	Resolved bool    `json:"resolved"`
+	Comments []Event `json:"comments"`
 }
 
 type PullFiles struct {
@@ -234,7 +248,11 @@ const detailQuery = `query($owner: String!, $name: String!, $number: Int!) {
     pullRequest(number: $number) {
       ` + pullFields + `
       url bodyHTML createdAt additions deletions changedFiles mergeable mergeStateStatus baseRefName headRefName headRefOid viewerDidAuthor
-      headRepositoryOwner { login }
+      headRepositoryOwner { login } headRepository { name owner { login } }
+      reviewThreads(last: 100) { totalCount nodes {
+        path line diffSide isResolved
+        comments(first: 50) { totalCount nodes { fullDatabaseId bodyHTML createdAt author { login avatarUrl(size: 64) } } }
+      } }
       commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) {
         totalCount
         nodes {
@@ -273,7 +291,28 @@ func (c *Client) Pull(ctx context.Context, repo git.Slug, number int) (*PullDeta
 				Mergeable                string
 				BaseRefName, HeadRefName string
 				HeadRepositoryOwner      *struct{ Login string }
-				Comments                 struct {
+				HeadRepository           *struct {
+					Name  string
+					Owner struct{ Login string }
+				}
+				ReviewThreads struct {
+					TotalCount int
+					Nodes      []struct {
+						Path, DiffSide string
+						Line           int
+						IsResolved     bool
+						Comments       struct {
+							TotalCount int
+							Nodes      []struct {
+								FullDatabaseID string
+								BodyHTML       string
+								CreatedAt      time.Time
+								Author         *actor
+							}
+						}
+					}
+				}
+				Comments struct {
 					TotalCount int
 					Nodes      []struct {
 						BodyHTML  string
@@ -311,7 +350,23 @@ func (c *Client) Pull(ctx context.Context, repo git.Slug, number int) (*PullDeta
 		CheckRuns: []Check{}, Events: []Event{},
 		Partial: n.Comments.TotalCount > len(n.Comments.Nodes) || n.Reviews.TotalCount > len(n.Reviews.Nodes),
 	}
-	d.HeadSHA, d.Mine = n.HeadRefOid, n.ViewerDidAuthor
+	d.HeadSHA, d.Mine, d.HeadBranch = n.HeadRefOid, n.ViewerDidAuthor, n.HeadRefName
+	if h := n.HeadRepository; h != nil {
+		d.HeadRepo = &git.Slug{Owner: h.Owner.Login, Name: h.Name}
+	}
+	d.Threads = []Thread{}
+	d.Partial = d.Partial || n.ReviewThreads.TotalCount > len(n.ReviewThreads.Nodes)
+	for _, x := range n.ReviewThreads.Nodes {
+		if len(x.Comments.Nodes) == 0 {
+			continue
+		}
+		t := Thread{ID: x.Comments.Nodes[0].FullDatabaseID, Path: x.Path, Line: x.Line, Side: x.DiffSide, Resolved: x.IsResolved}
+		for _, c := range x.Comments.Nodes {
+			t.Comments = append(t.Comments, Event{Kind: "comment", Author: c.Author.person(), Time: c.CreatedAt, Body: c.BodyHTML, Comments: []LineComment{}})
+		}
+		d.Partial = d.Partial || x.Comments.TotalCount > len(x.Comments.Nodes)
+		d.Threads = append(d.Threads, t)
+	}
 	r := data.Repository
 	d.Merge = Merge{
 		Allowed: slices.Contains([]string{"ADMIN", "MAINTAIN", "WRITE"}, r.ViewerPermission),

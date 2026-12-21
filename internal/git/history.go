@@ -34,8 +34,12 @@ func (r *Repo) Log(ctx context.Context, skip, limit int) ([]Commit, error) {
 	if !r.hasHead(ctx) {
 		return []Commit{}, nil
 	}
+	return r.log(ctx, skip, limit, "HEAD")
+}
+
+func (r *Repo) log(ctx context.Context, skip, limit int, what string) ([]Commit, error) {
 	res, err := r.read(ctx, "log", "-z", "--no-show-signature", "--format="+logFormat,
-		"--skip="+strconv.Itoa(max(skip, 0)), "--max-count="+strconv.Itoa(max(limit, 1)), "HEAD", "--")
+		"--skip="+strconv.Itoa(max(skip, 0)), "--max-count="+strconv.Itoa(max(limit, 1)), what, "--")
 	if err != nil {
 		return nil, err
 	}

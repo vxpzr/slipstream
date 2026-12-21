@@ -39,6 +39,7 @@
           <div class="top">
             <Tabs label="Show" value={pulls.filter} onchange={(f) => pulls.setFilter(f)} options={[
               { key: 'open', label: 'Open', count: pulls.lists.open?.total }, { key: 'closed', label: 'Closed', count: pulls.lists.closed?.total }]} />
+            <button class="refresh new" aria-label="New pull request" title="New pull request" onclick={() => (pulls.creating = true)}><Icon name="plus" /></button>
             <button class={['refresh', { busy: pulls.loading }]} aria-label="Refresh" title="Refresh" disabled={pulls.loading}
               onclick={() => pulls.refresh(true)}><Icon name="fetch" /></button>
           </div>
@@ -95,6 +96,7 @@
   .view { height: 100%; display: flex; }
   .side { width: 330px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
   .top { flex: none; padding: 10px 10px 8px 12px; display: flex; align-items: center; justify-content: space-between; }
+  .new { margin-left: auto; }
   .refresh { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); transition: background var(--quick), color var(--quick); }
   .refresh:hover { background: var(--accent-soft); color: var(--text); }
   .busy :global(svg) { animation: spin 0.9s linear infinite; }

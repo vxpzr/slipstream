@@ -2,6 +2,7 @@
   import { keys } from './keys.svelte'
   import { appear, grow } from './motion'
   import Picker, { type Choice } from './Picker.svelte'
+  import { pulls } from './pulls.svelte'
   import { store } from './store.svelte'
 
   const onclose = () => store.togglePalette()
@@ -15,6 +16,9 @@
         { key: 'fetch', label: 'Fetch from remote', hint: keys.label('fetch'), icon: 'fetch', run: () => void store.runSync('fetch') },
         { key: 'pull', label: 'Pull', hint: keys.label('pull'), icon: 'pull', run: () => void store.runSync('pull') },
         { key: 'push', label: 'Push', hint: keys.label('push'), icon: 'push', run: () => void store.runSync('push') },
+      ] satisfies Choice[] : []),
+      ...(store.status?.hasRemote && store.account ? [
+        { key: 'new-pull', label: 'New pull request', hint: keys.label('new-pull'), icon: 'pulls', run: () => (pulls.creating = true) },
       ] satisfies Choice[] : []),
       { key: 'open', label: 'Open a repository…', hint: keys.label('open'), icon: 'folder', run: () => void store.pickRepo() },
       store.account

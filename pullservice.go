@@ -47,6 +47,45 @@ func (s *PullService) Merge(ctx context.Context, repo git.Slug, number int, sha,
 	return s.github.Merge(ctx, repo, number, sha, method)
 }
 
+func (s *PullService) CommentOnLine(ctx context.Context, repo git.Slug, number int, sha, path, side string, line int, body string) error {
+	return s.github.CommentOnLine(ctx, repo, number, sha, path, side, line, body)
+}
+
+func (s *PullService) Reply(ctx context.Context, repo git.Slug, number int, thread, body string) error {
+	return s.github.Reply(ctx, repo, number, thread, body)
+}
+
+// Checkout switches the local repository to a pull request's branch and returns the branch's name.
+func (s *PullService) Checkout(ctx context.Context, path string, repo git.Slug, number int, head *git.Slug, branch string) (string, error) {
+	return with(s.repos, path, func(r *git.Repo) (string, error) { return r.CheckoutPull(ctx, repo, number, head, branch) })
+}
+
+// PullStart is what is needed to begin a pull request from the current branch.
+type PullStart struct {
+	Source  *git.PullSource `json:"source"`
+	Default string          `json:"default"`
+	Open    int             `json:"open"` // the pull request this branch already has, or 0
+}
+
+func (s *PullService) Start(ctx context.Context, path string, repo git.Slug) (*PullStart, error) {
+	source, err := with(s.repos, path, func(r *git.Repo) (*git.PullSource, error) { return r.PullSource(ctx, repo) })
+	if err != nil {
+		return nil, err
+	}
+	out := &PullStart{Source: source}
+	out.Default, out.Open, err = s.github.BranchInfo(ctx, repo, source.Head, source.HeadBranch)
+	return out, err
+}
+
+// CommitsSince lists what a pull request into base would contain.
+func (s *PullService) CommitsSince(ctx context.Context, path, remote, base string) ([]git.Commit, error) {
+	return with(s.repos, path, func(r *git.Repo) ([]git.Commit, error) { return r.CommitsSince(ctx, remote, base) })
+}
+
+func (s *PullService) Create(ctx context.Context, repo git.Slug, p github.NewPull) (int, error) {
+	return s.github.CreatePull(ctx, repo, p)
+}
+
 // OpenLink opens a web page in the user's browser. Links come from other people's
 // comments, so nothing that could start a program is allowed.
 func (s *PullService) OpenLink(link string) error {

@@ -6,6 +6,7 @@
   import Avatar from './Avatar.svelte'
   import Composer from './Composer.svelte'
   import DiffPane from './DiffPane.svelte'
+  import LineThread from './LineThread.svelte'
   import FileRow from './FileRow.svelte'
   import Icon from './Icon.svelte'
   import MotionList from './MotionList.svelte'
@@ -36,7 +37,7 @@
     checking: 'GitHub is checking whether this can merge.',
   }
   const live = $derived(pull?.state === 'open' || pull?.state === 'draft')
-  const problem = $derived(live && detail ? (blocked[detail.merge.state] ?? '') : '')
+  const problem = $derived(live && detail ? (blocked[detail.state === 'draft' ? 'draft' : detail.merge.state] ?? '') : '')
 
   async function review() {
     pulls.tab = 'conversation'
@@ -56,12 +57,41 @@
 
   const open = (url: string) => PullService.OpenLink(url).catch((e) => store.fail(e))
 
-  function showFile(path: string) {
+  const notes = $derived.by(() => {
+    if (!file || !detail) return undefined
+    const { path } = file
+    const spot = pulls.spot
+    return {
+      open: spot?.path === path ? `${spot.side}:${spot.line}` : null,
+      count: (key: string) => counts.get(`${path}|${key}`) ?? 0,
+      toggle: (side: 'LEFT' | 'RIGHT', line: number) => {
+        const same = spot?.path === path && spot.side === side && spot.line === line
+        pulls.spot = same ? null : { path, side, line }
+      },
+      card,
+    }
+  })
+  const counts = $derived.by(() => {
+    const out = new Map<string, number>()
+    for (const t of detail?.threads ?? []) {
+      const key = `${t.path}|${t.side}:${t.line}`
+      if (t.line) out.set(key, (out.get(key) ?? 0) + (t.comments?.length ?? 0))
+    }
+    return out
+  })
+
+  function showFile(path: string, line = 0) {
     if (!files?.files?.some((f) => f.path === path)) return
     pulls.selectFile(number, path)
     pulls.tab = 'files'
+    const side = detail?.threads?.find((t) => t.path === path && t.line === line)?.side
+    pulls.spot = line && side ? { path, line, side: side as 'LEFT' | 'RIGHT' } : null
   }
 </script>
+
+{#snippet card()}
+  {#if pulls.spot}<LineThread {number} spot={pulls.spot} onclose={() => (pulls.spot = null)} />{/if}
+{/snippet}
 
 {#snippet failed()}
   <div class="empty" role="alert">{error}<button class="btn again" onclick={() => pulls.select(number)}>Try again</button></div>
@@ -74,7 +104,10 @@
         <h1>{pull.title} <span class="muted">#{pull.number}</span></h1>
         {#if detail}
           <div class="actions">
-            <button class="btn" onclick={() => open(detail.url)}>Open on GitHub</button>
+            <button class="btn only" aria-label="Open on GitHub" title="Open on GitHub" onclick={() => open(detail.url)}><Icon name="external" /></button>
+            {#if live}
+              <button class="btn" title="Switch your files to this branch" disabled={pulls.switching} onclick={() => pulls.checkout(number)}><Icon name="branch" />{pulls.switching ? 'Switching' : 'Switch to branch'}</button>
+            {/if}
             <button class="btn" onclick={review}>{live && !detail.mine ? 'Review' : 'Comment'}</button>
             {#if live && detail.merge.allowed}
               <button class="btn primary" disabled={!!problem || pulls.busy} title={problem} onclick={() => (pulls.merging = number)}>Merge</button>
@@ -111,7 +144,7 @@
                   </div>
                 </div>
                 <div class="diff">
-                  <DiffPane empty="This pull request changes no files" loaded={file?.diff ? { id: `${number}|${file.path}`, path: file.path, diff: file.diff } : null} />
+                  <DiffPane {notes} empty="This pull request changes no files" loaded={file?.diff ? { id: `${number}|${file.path}`, path: file.path, diff: file.diff } : null} />
                 </div>
               </div>
             {:else if error}{@render failed()}
@@ -149,7 +182,7 @@
                     {#if e.body}<Prose html={e.body} />{/if}
                     {#each e.comments ?? [] as c, j (j)}
                       <div class="inline">
-                        <button class="where truncate" title="Show this file" onclick={() => showFile(c.path)}>{c.path}{c.line ? `:${c.line}` : ''}</button>
+                        <button class="where truncate" title="Show this file" onclick={() => showFile(c.path, c.line)}>{c.path}{c.line ? `:${c.line}` : ''}</button>
                         <Prose html={c.body} />
                       </div>
                     {/each}
@@ -169,9 +202,10 @@
 <style>
   .view { height: 100%; display: flex; flex-direction: column; }
   header { flex: none; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
-  .heading { display: flex; align-items: flex-start; gap: 16px; min-height: 32px; }
+  .heading { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; min-height: 32px; }
   .actions { flex: none; display: flex; gap: 8px; }
-  h1 { flex: 1; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; user-select: text; }
+  .only { width: 32px; padding: 0; }
+  h1 { flex: 1 1 240px; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; user-select: text; }
   h1 .muted { font-weight: 400; }
   .facts { display: flex; align-items: center; gap: 10px; height: 24px; margin: 4px 0 12px; }
   code { font: 12px var(--mono); color: var(--text); user-select: text; }

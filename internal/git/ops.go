@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -207,19 +208,25 @@ func (r *Repo) Push(ctx context.Context) error {
 	if s.Upstream != "" {
 		return r.change(ctx, slowTimeout, "", "push")
 	}
-	res, err := r.read(ctx, "remote")
+	remote, err := r.publishRemote(ctx)
 	if err != nil {
 		return err
 	}
+	return r.change(ctx, slowTimeout, "", "push", "--set-upstream", remote, "HEAD")
+}
+
+// publishRemote is where a new branch goes: "origin", or else the first remote.
+func (r *Repo) publishRemote(ctx context.Context) (string, error) {
+	res, err := r.read(ctx, "remote")
+	if err != nil {
+		return "", err
+	}
 	remotes := strings.Fields(res.out)
 	if len(remotes) == 0 {
-		return errors.New("This repository has no remote to publish to.")
+		return "", errors.New("This repository has no remote to publish to.")
 	}
-	remote := remotes[0]
-	for _, name := range remotes {
-		if name == "origin" {
-			remote = name
-		}
+	if slices.Contains(remotes, "origin") {
+		return "origin", nil
 	}
-	return r.change(ctx, slowTimeout, "", "push", "--set-upstream", remote, "HEAD")
+	return remotes[0], nil
 }

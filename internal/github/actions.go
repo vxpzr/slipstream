@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/vxpzr/slipstream/internal/git"
@@ -37,7 +38,90 @@ func (c *Client) Comment(ctx context.Context, repo git.Slug, number int, body st
 	if strings.TrimSpace(body) == "" {
 		return errors.New("Write a comment first.")
 	}
-	return c.write(ctx, http.MethodPost, repo, fmt.Sprintf("issues/%d/comments", number), map[string]string{"body": body})
+	return c.write(ctx, http.MethodPost, repo, fmt.Sprintf("issues/%d/comments", number), map[string]any{"body": body}, nil)
+}
+
+// CommentOnLine starts a conversation about one line of the commit the user was looking at.
+func (c *Client) CommentOnLine(ctx context.Context, repo git.Slug, number int, sha, path, side string, line int, body string) error {
+	if strings.TrimSpace(body) == "" {
+		return errors.New("Write a comment first.")
+	}
+	if sha == "" || path == "" || line < 1 || (side != "LEFT" && side != "RIGHT") {
+		return errors.New("This comment is missing its line or its commit.")
+	}
+	return c.write(ctx, http.MethodPost, repo, fmt.Sprintf("pulls/%d/comments", number),
+		map[string]any{"body": body, "commit_id": sha, "path": path, "side": side, "line": line}, nil)
+}
+
+// Reply adds to a conversation about a line. The thread is named by its first comment.
+func (c *Client) Reply(ctx context.Context, repo git.Slug, number int, thread, body string) error {
+	if strings.TrimSpace(body) == "" {
+		return errors.New("Write a comment first.")
+	}
+	id, err := strconv.ParseInt(thread, 10, 64)
+	if err != nil {
+		return errors.New("This conversation can't be replied to.")
+	}
+	return c.write(ctx, http.MethodPost, repo, fmt.Sprintf("pulls/%d/comments/%d/replies", number, id), map[string]any{"body": body}, nil)
+}
+
+// NewPull is a pull request that has not been opened yet.
+type NewPull struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	Head  string `json:"head"` // owner:branch
+	Base  string `json:"base"`
+	Draft bool   `json:"draft"`
+}
+
+// CreatePull opens a pull request and returns its number.
+func (c *Client) CreatePull(ctx context.Context, repo git.Slug, p NewPull) (int, error) {
+	if strings.TrimSpace(p.Title) == "" {
+		return 0, errors.New("Give the pull request a title first.")
+	}
+	var made struct{ Number int }
+	err := c.write(ctx, http.MethodPost, repo, "pulls",
+		map[string]any{"title": strings.TrimSpace(p.Title), "body": p.Body, "head": p.Head, "base": p.Base, "draft": p.Draft}, &made)
+	return made.Number, err
+}
+
+// BranchInfo gives the repository's default branch, and the number of the pull
+// request already open for a branch, or 0.
+func (c *Client) BranchInfo(ctx context.Context, repo, head git.Slug, branch string) (string, int, error) {
+	var data struct {
+		Repository *struct {
+			DefaultBranchRef *struct{ Name string }
+			PullRequests     struct {
+				Nodes []struct {
+					Number              int
+					HeadRepositoryOwner *struct{ Login string }
+				}
+			}
+		}
+	}
+	err := c.query(ctx, `query($owner: String!, $name: String!, $branch: String!) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { name }
+    pullRequests(first: 30, headRefName: $branch, states: [OPEN]) { nodes { number headRepositoryOwner { login } } }
+  }
+}`, map[string]any{"owner": repo.Owner, "name": repo.Name, "branch": branch}, &data)
+	if err != nil {
+		return "", 0, err
+	}
+	if data.Repository == nil {
+		return "", 0, ErrNoAccess
+	}
+	name := ""
+	if d := data.Repository.DefaultBranchRef; d != nil {
+		name = d.Name
+	}
+	for _, p := range data.Repository.PullRequests.Nodes {
+		// Other people's forks can use the same branch name.
+		if o := p.HeadRepositoryOwner; o != nil && strings.EqualFold(o.Login, head.Owner) {
+			return name, p.Number, nil
+		}
+	}
+	return name, 0, nil
 }
 
 // Review sends a verdict, approve or changes, on the commit the user was looking at.
@@ -50,7 +134,7 @@ func (c *Client) Review(ctx context.Context, repo git.Slug, number int, sha, ver
 		return errors.New("Say what should change first.")
 	}
 	return c.write(ctx, http.MethodPost, repo, fmt.Sprintf("pulls/%d/reviews", number),
-		map[string]string{"event": event, "commit_id": sha, "body": body})
+		map[string]any{"event": event, "commit_id": sha, "body": body}, nil)
 }
 
 // Merge merges the commit the user was looking at. GitHub refuses if there have been pushes since.
@@ -59,14 +143,16 @@ func (c *Client) Merge(ctx context.Context, repo git.Slug, number int, sha, meth
 		return errors.New("This merge is missing its method or its commit.")
 	}
 	return c.write(ctx, http.MethodPut, repo, fmt.Sprintf("pulls/%d/merge", number),
-		map[string]string{"sha": sha, "merge_method": method})
+		map[string]any{"sha": sha, "merge_method": method}, nil)
 }
 
-func (c *Client) write(ctx context.Context, method string, repo git.Slug, path string, fields map[string]string) error {
+func (c *Client) write(ctx context.Context, method string, repo git.Slug, path string, fields map[string]any, out any) error {
 	body, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}
-	var reply struct{}
-	return c.call(ctx, method, fmt.Sprintf("/repos/%s/%s/%s", url.PathEscape(repo.Owner), url.PathEscape(repo.Name), path), body, &reply)
+	if out == nil {
+		out = &struct{}{}
+	}
+	return c.call(ctx, method, fmt.Sprintf("/repos/%s/%s/%s", url.PathEscape(repo.Owner), url.PathEscape(repo.Name), path), body, out)
 }
