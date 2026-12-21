@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -36,9 +37,11 @@ func main() {
 	// Match the page behind it, so the window does not flash as it opens.
 	background := application.NewRGB(255, 255, 255)
 	if app.Env.IsDarkMode() {
-		background = application.NewRGB(20, 23, 27)
+		background = application.NewRGB(27, 27, 27)
 	}
 
+	// The app draws its own top row in place of a title bar. macOS keeps its
+	// traffic lights, so there the title bar is made invisible instead.
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Slipstream",
 		Width:            1280,
@@ -47,6 +50,10 @@ func main() {
 		MinHeight:        560,
 		BackgroundColour: background,
 		URL:              "/",
+		Frameless:        runtime.GOOS != "darwin",
+		Mac: application.MacWindow{
+			TitleBar: application.MacTitleBarHiddenInset,
+		},
 	})
 
 	if err := app.Run(); err != nil {

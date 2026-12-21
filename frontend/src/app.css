@@ -1,19 +1,19 @@
 :root {
   color-scheme: dark;
-  --bg: #14171b;
-  --panel: #1a1e23;
-  --raised: #22272e;
-  --line: #2a3038;
-  --text: #e4e8ec;
-  --muted: #929ca8;
-  --accent: #6ea8fe;
-  --accent-soft: rgb(110 168 254 / 0.16);
-  --on-accent: #0b1524;
-  --add: #5cc98b;
-  --add-bg: rgb(70 190 125 / 0.13);
-  --del: #f0827a;
-  --del-bg: rgb(240 110 100 / 0.13);
-  --warn: #e5b567;
+  --bg: #1b1b1b;
+  --panel: #212121;
+  --raised: #2a2a2a;
+  --line: #343434;
+  --text: #e2e0dc;
+  --muted: #9c9994;
+  --accent: #cbc4b8;
+  --accent-soft: rgb(203 196 184 / 0.13);
+  --on-accent: #1f1d1a;
+  --add: #7dbb8e;
+  --add-bg: rgb(110 180 130 / 0.12);
+  --del: #dd8a80;
+  --del-bg: rgb(215 110 100 / 0.12);
+  --warn: #d3ae74;
   --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 
   /* Shared timings. lib/motion.ts mirrors these for transitions run from script. */
@@ -29,13 +29,13 @@
   :root {
     color-scheme: light;
     --bg: #ffffff;
-    --panel: #f5f6f8;
+    --panel: #f5f4f2;
     --raised: #ffffff;
-    --line: #dfe3e8;
-    --text: #1c2127;
-    --muted: #5c6773;
-    --accent: #1f66d1;
-    --accent-soft: rgb(31 102 209 / 0.12);
+    --line: #e0deda;
+    --text: #23211e;
+    --muted: #69655f;
+    --accent: #655e53;
+    --accent-soft: rgb(101 94 83 / 0.13);
     --on-accent: #ffffff;
     --add: #18794e;
     --add-bg: rgb(30 160 95 / 0.12);

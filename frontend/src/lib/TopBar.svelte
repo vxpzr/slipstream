@@ -4,6 +4,7 @@
   import Picker, { type Choice } from './Picker.svelte'
   import Swap from './Swap.svelte'
   import { store } from './store.svelte'
+  import { isMac } from './WindowControls.svelte'
 
   let { onpalette }: { onpalette: () => void } = $props()
 
@@ -26,7 +27,7 @@
   }
 </script>
 
-<header>
+<header class={{ controls: !isMac }}>
   <Menu icon="repo" title="Repository" label={store.repo?.name ?? ''}>
     {#snippet children(close)}<Picker choices={repoChoices} placeholder="Find a repository" onpick={close} />{/snippet}
   </Menu>
@@ -46,7 +47,9 @@
 </header>
 
 <style>
-  header { flex: none; height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+  header { flex: none; height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); --wails-draggable: drag; }
+  .controls { padding-right: 138px; }
+  header > :global(*) { --wails-draggable: no-drag; }
   .operation { margin-left: 8px; color: var(--warn); white-space: nowrap; }
   .palette { margin-left: auto; margin-right: 8px; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 7px; white-space: nowrap; transition: background var(--quick); }
   .palette:hover { background: var(--raised); }

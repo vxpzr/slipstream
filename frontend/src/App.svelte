@@ -5,6 +5,7 @@
   import Swap from './lib/Swap.svelte'
   import Toasts from './lib/Toasts.svelte'
   import TopBar from './lib/TopBar.svelte'
+  import WindowControls, { isMac } from './lib/WindowControls.svelte'
   import { store, type View } from './lib/store.svelte'
   import Changes from './views/Changes.svelte'
   import History from './views/History.svelte'
@@ -61,6 +62,7 @@
           </div>
         </div>
       {:else}
+        <div class="handle"></div>
         <div class="empty">
           <strong>Open a repository to get started</strong>
           Choose any folder on this computer that uses Git.
@@ -73,10 +75,12 @@
 
 {#if palette}<Palette onclose={togglePalette} />{/if}
 <Toasts />
+{#if !isMac}<WindowControls />{/if}
 
 <style>
   .app { height: 100%; display: flex; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   main { flex: 1; min-height: 0; }
+  .handle { position: absolute; inset: 0 0 auto; height: 52px; --wails-draggable: drag; }
   .first { margin-top: 14px; }
 </style>

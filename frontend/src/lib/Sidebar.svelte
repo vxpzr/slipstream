@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import { MOVE, appear, ms } from './motion'
   import { store, type View } from './store.svelte'
+  import { isMac } from './WindowControls.svelte'
 
   const nav: { view: View; label: string }[] = [
     { view: 'inbox', label: 'Inbox' },
@@ -15,7 +16,7 @@
   const repos = $derived([...store.recents].sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path)))
 </script>
 
-<nav aria-label="Main">
+<nav aria-label="Main" class={{ mac: isMac }}>
   <div class="views">
     <div class="highlight" style:transform="translateY({nav.findIndex((n) => n.view === store.view) * 36}px)"></div>
     {#each nav as { view, label }}
@@ -40,7 +41,9 @@
 </nav>
 
 <style>
-  nav { width: 208px; flex: none; padding: 10px 8px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  nav { width: 208px; flex: none; padding: 10px 8px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; --wails-draggable: drag; }
+  nav > * { --wails-draggable: no-drag; }
+  .mac { padding-top: 48px; }
   .views { position: relative; }
   .highlight { position: absolute; inset: 0 0 auto; height: 36px; border-radius: 8px; background: var(--accent-soft); transition: transform var(--move) var(--ease); }
   .item { position: relative; width: 100%; height: 36px; padding: 0 11px; display: flex; align-items: center; gap: 10px; border-radius: 8px; color: var(--muted); text-align: left; transition: color var(--quick), background var(--quick); }
