@@ -19,7 +19,7 @@ import (
 var (
 	// clientID names the app that is registered with GitHub. It is public. There is
 	// no client secret, because the device flow does not need one.
-	clientID = ""
+	clientID = "Ov23liq769Use9tR3SmN"
 	webURL   = "https://github.com"
 	apiURL   = "https://api.github.com"
 )
