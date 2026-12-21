@@ -66,12 +66,13 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 
 | Ready | Coming next |
 |---|---|
-| View changes and commit them | Sign in to GitHub |
-| Undo a commit | Review and merge pull requests |
-| Browse history | One inbox for all your repositories |
-| Create and switch branches | Commit single lines, discard and stash |
-| Fetch, pull, push and publish | Merge, rebase and clone |
-| Dark and light themes | Syntax highlighting |
+| View changes and commit them | Review and merge pull requests |
+| Undo a commit | One inbox for all your repositories |
+| Browse history | Commit single lines, discard and stash |
+| Create and switch branches | Merge, rebase and clone |
+| Fetch, pull, push and publish | Syntax highlighting |
+| Sign in to GitHub | |
+| Dark and light themes | |
 
 ## Common problems
 
@@ -86,14 +87,15 @@ Made a mistake? Click **Undo** in the message that pops up after you commit. It 
 | Command | What it does |
 |---|---|
 | `wails3 dev` | Runs the app and reloads it as you edit |
-| `go test ./internal/...` | Tests the Git code |
+| `go test ./internal/...` | Tests the Git and GitHub code |
 | `npm run check` | Checks the interface code (run it in `frontend`) |
 
 | Folder | What's inside |
 |---|---|
 | `internal/git` | Everything that talks to Git |
+| `internal/github` | Signing in to GitHub and calling its API |
 | `frontend/src` | The interface, written in Svelte |
-| `reposervice.go` | The link between the two |
+| `reposervice.go` | The link between them |
 | `build` | Icons and packaging |
 
 Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).
