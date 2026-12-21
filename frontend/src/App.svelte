@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import Palette from './lib/Palette.svelte'
   import Sidebar from './lib/Sidebar.svelte'
+  import SignIn from './lib/SignIn.svelte'
   import Swap from './lib/Swap.svelte'
   import Toasts from './lib/Toasts.svelte'
   import TopBar from './lib/TopBar.svelte'
@@ -28,6 +29,7 @@
     if (palette && e.key === 'Escape') return togglePalette()
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return
     const view = views[Number(e.key) - 1]
+    if (store.signingIn) return
     if (e.key === 'k' && store.repo) togglePalette()
     else if (e.key === 'o') void store.pickRepo()
     else if (view && store.repo && !palette) store.view = view
@@ -37,6 +39,13 @@
 </script>
 
 <svelte:window {onkeydown} />
+
+{#snippet later(what: string, plan: string)}
+  <div class="empty">
+    <strong>{what} {what.endsWith('s') ? 'are' : 'is'} being built</strong>{plan}
+    {#if !store.account}<button class="btn first" onclick={() => (store.signingIn = true)}>Sign in to GitHub</button>{/if}
+  </div>
+{/snippet}
 
 {#if store.ready}
   <Swap value={store.repo !== null} id={String}>
@@ -52,9 +61,9 @@
                   {#if viewOf(v) === 'changes'}<Changes />
                   {:else if viewOf(v) === 'history'}<History />
                   {:else if viewOf(v) === 'pulls'}
-                    <div class="empty"><strong>Pull requests are being built</strong>You'll review, comment and merge here once GitHub sign-in is ready.</div>
+                    {@render later('Pull requests', "You'll review, comment and merge here.")}
                   {:else}
-                    <div class="empty"><strong>The inbox is being built</strong>Review requests, failing checks and mentions from every repo will land here.</div>
+                    {@render later('The inbox', 'Review requests, failing checks and mentions from every repo will land here.')}
                   {/if}
                 {/snippet}
               </Swap>
@@ -73,6 +82,7 @@
   </Swap>
 {/if}
 
+{#if store.signingIn}<SignIn />{/if}
 {#if palette}<Palette onclose={togglePalette} />{/if}
 <Toasts />
 {#if !isMac}<WindowControls />{/if}

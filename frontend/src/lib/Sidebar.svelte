@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flip } from 'svelte/animate'
+  import AccountButton from './AccountButton.svelte'
   import Icon from './Icon.svelte'
   import { MOVE, appear, ms } from './motion'
   import { store, type View } from './store.svelte'
@@ -38,6 +39,7 @@
     {/each}
   </div>
   <button class="item add" onclick={() => store.pickRepo()}><Icon name="plus" />Open repository</button>
+  <AccountButton />
 </nav>
 
 <style>

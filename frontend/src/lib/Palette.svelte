@@ -16,6 +16,9 @@
         { key: 'push', label: 'Push', icon: 'push', run: () => void store.runSync('push') },
       ] satisfies Choice[] : []),
       { key: 'open', label: 'Open a repository…', hint: 'Ctrl+O', icon: 'folder', run: () => void store.pickRepo() },
+      store.account
+        ? { key: 'sign-out', label: 'Sign out of GitHub', hint: store.account.login, icon: 'user', run: () => void store.signOut() }
+        : { key: 'sign-in', label: 'Sign in to GitHub', icon: 'user', run: () => (store.signingIn = true) },
       ...store.branches.filter((b) => !b.current).map((b): Choice =>
         ({ key: `b-${b.remote}-${b.name}`, label: `Switch to ${b.name}`, icon: 'branch', run: () => void store.switchBranch(b) })),
       ...store.recents.filter((r) => r.path !== store.repo?.path).map((r): Choice =>

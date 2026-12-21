@@ -1,5 +1,5 @@
-import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
-import type { RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
+import { AccountService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Branch, Commit, Diff, File, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 export type { Branch, Commit, Diff, File, RepoInfo, Status }
@@ -36,6 +36,9 @@ class Store {
   commitFile = $state.raw<File | null>(null)
   commitDiff = $state.raw<LoadedDiff | null>(null)
 
+  account = $state.raw<Account | null>(null)
+  signingIn = $state(false)
+
   syncing = $state(false)
   toasts = $state.raw<Toast[]>([])
 
@@ -48,6 +51,7 @@ class Store {
   #loadingLog = false
 
   async start() {
+    void AccountService.Current().then((a) => (this.account = a), (e) => this.fail(e))
     try {
       const repo = await api.InitialRepo()
       if (repo) await this.#show(repo)
@@ -343,6 +347,24 @@ class Store {
       this.syncing = false
     }
     await this.refresh()
+  }
+
+  // --- GitHub account
+
+  signedIn(account: Account) {
+    this.account = account
+    this.signingIn = false
+    this.toast(`Signed in as ${account.login}`)
+  }
+
+  async signOut() {
+    try {
+      await AccountService.SignOut()
+      this.account = null
+      this.toast('Signed out of GitHub')
+    } catch (e) {
+      this.fail(e)
+    }
   }
 
   // --- Messages

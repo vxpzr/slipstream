@@ -13,6 +13,7 @@
     pull: 'M12 4v15M6 13l6 6 6-6',
     push: 'M12 20V5M6 11l6-6 6 6',
     close: 'M6 6l12 12M18 6 6 18',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-4 3.800-6 7.500-6s6.700 2 7.500 6',
     folder: 'M3 6h6l2 2.500h10V19H3z',
   }
   export type IconName = keyof typeof paths
