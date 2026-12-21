@@ -26,9 +26,8 @@ Confirm-That 'has the same version everywhere' ($entry.DisplayVersion -eq (Get-I
 
 # Open it with nothing set up, and look at what it shows.
 $env:SLIPSTREAM_CONFIG_DIR = Join-Path $env:TEMP 'slipstream-test'
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9337'
 $app = Start-Process $exe -PassThru
-$text = node (Join-Path $PSScriptRoot 'read-window.mjs')
+$text = & (Join-Path $PSScriptRoot 'read-window.ps1') -ProcessId $app.Id -Until 'Clone from GitHub'
 Write-Host "The window says: $text"
 Confirm-That 'opens to the start screen' ($text -match 'Open a repository to get started' -and $text -match 'Clone from GitHub')
 

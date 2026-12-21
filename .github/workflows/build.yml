@@ -58,7 +58,7 @@ jobs:
           cd frontend && npm run check
 
       - name: Install it, open it and remove it
-        shell: pwsh
+        shell: powershell
         run: ./build/windows/test-installer.ps1 -Installer (Resolve-Path bin/slipstream-amd64-installer.exe)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -12,33 +12,15 @@
 
 ## Get started
 
-There is no installer yet, so you build the app yourself. It takes four steps.
+1. Install [Git](https://git-scm.com/downloads) if you don't have it.
+2. Download **Slipstream-Setup.exe** from the [latest release](https://github.com/vxpzr/slipstream/releases/latest).
+3. Open it and follow the steps. You don't need to be an administrator.
 
-**1. Install these first**
+Windows may say **"Windows protected your PC"**, because the app isn't signed yet. Click **More info**, then **Run anyway**.
 
-- [Git](https://git-scm.com/downloads)
-- [Go](https://go.dev/dl/) 1.26 or newer
-- [Node.js](https://nodejs.org/) 24 or newer
+To update, download the new version and install it over the old one. Your settings stay.
 
-**2. Install Wails**, the tool that builds the app
-
-```
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-```
-
-**3. Download and build Slipstream**
-
-```
-git clone https://github.com/vxpzr/slipstream.git
-cd slipstream
-wails3 build
-```
-
-**4. Run it**
-
-The app is in the `bin` folder. On Windows, open `bin\slipstream.exe`.
-
-Slipstream has only been tested on Windows so far. macOS and Linux are planned.
+You need 64-bit Windows 10 or 11 on an Intel or AMD processor. macOS and Linux are planned.
 
 ## How to use it
 
@@ -81,8 +63,9 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 | Ready | Coming next |
 |---|---|
-| View changes and commit them | Installers, so you can skip the build steps |
-| Code in colour, for more than 50 languages | Tested on macOS and Linux |
+| Windows installer | Automatic updates |
+| View changes and commit them | macOS and Linux |
+| Code in colour, for more than 50 languages | |
 | Commit only the lines you pick | |
 | Undo a commit or a discard | |
 | Stash changes for later | |
@@ -106,12 +89,26 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 **A private repository "could not be found" when you clone it.** Slipstream uses Git's own sign-in for downloads. Check that `git clone` works for it in a terminal.
 
+## Build it yourself
+
+You need [Git](https://git-scm.com/downloads), [Go](https://go.dev/dl/) 1.26 or newer and [Node.js](https://nodejs.org/) 24 or newer.
+
+```
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+git clone https://github.com/vxpzr/slipstream.git
+cd slipstream
+wails3 build
+```
+
+The app is then in the `bin` folder. On Windows, open `bin\slipstream.exe`.
+
 ## For developers
 
 | Command | What it does |
 |---|---|
 | `wails3 dev` | Runs the app and reloads it as you edit |
 | `go test ./internal/...` | Tests the Git and GitHub code |
+| `wails3 package` | Builds the Windows installer (needs [NSIS](https://nsis.sourceforge.io)) |
 | `npm run check` | Checks the interface code (run it in `frontend`) |
 
 | Folder | What's inside |
@@ -123,3 +120,6 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 | `build` | Icons and packaging |
 
 Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).
+
+
+**Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, then push a tag such as `v0.2.0`. GitHub builds and tests the installer and leaves a draft release for you to publish.
