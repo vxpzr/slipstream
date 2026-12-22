@@ -8,6 +8,7 @@
   import { store } from './store.svelte'
   import { work } from './work.svelte'
 
+  let panel: HTMLDivElement
   const onclose = () => store.togglePalette()
 
   const choices = $derived.by<Choice[]>(() => {
@@ -54,8 +55,9 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="backdrop" transition:appear={{ duration: 140 }} onclick={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="panel" role="dialog" aria-modal="true" aria-label="Commands" transition:grow>
+<div class="backdrop" transition:appear={{ duration: 140 }} onclick={(e) => { if (!panel.contains(e.target as Node)) onclose() }}>
+  <div class="strip"></div>
+  <div class="panel" bind:this={panel} role="dialog" aria-modal="true" aria-label="Commands" transition:grow>
     <Picker {choices} placeholder="Type a command, branch or repository" onpick={onclose} height={340}
       extra={(text) => ({ key: 'look', label: `Search history for “${text}”`, icon: 'search', run: () => search.open(text) })} />
   </div>
@@ -63,5 +65,7 @@
 
 <style>
   .backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.35); display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; }
-  .panel { width: min(560px, 90vw); transform-origin: 50% 0; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+  /* The top of the window still moves it while something is open over the app. */
+  .strip { position: absolute; top: 0; left: 0; width: 100%; height: 52px; --wails-draggable: drag; }
+  .panel { position: relative; width: min(560px, 90vw); transform-origin: 50% 0; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
 </style>

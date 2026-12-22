@@ -17,6 +17,7 @@ What changed in each version of Slipstream, newest first.
 - **More to do with commits and branches.** Right-click a commit to revert it, copy it to another branch, start a branch from it or tag it. Right-click a branch to rename or delete it.
 - **Undo almost anything.** The new **Timeline** in History lists your commits, merges, rebases, pulls and branch changes, even ones made in a terminal. Pick one to go back to before it. Deleted branches, discarded changes and deleted stashes can come back too, and your uncommitted work is never overwritten.
 - **A check for secrets and huge files.** Slipstream asks before you commit something that looks like a password or key, a file such as `.env`, or a file too big for GitHub. The check happens on your computer, and you can turn it off in Settings.
+- **Move the window from more places.** You can now drag it by the top edge while a dialog or the command search is open, on the start screen, and with long branch names. The empty part of the sidebar works too.
 - **Updates wait for you.** Slipstream used to restart by itself if an update arrived before you had started working. Now it gets the update ready, shows a **Restart to update** button, and restarts only when you click it.
 - If you close Slipstream instead, the update is there the next time you open it, and it tells you so.
 

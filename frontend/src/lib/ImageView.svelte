@@ -99,7 +99,7 @@
                     <input class="over" type="range" min="0" max="100" step="0.1" bind:value={at} aria-label="How much of the old picture to show" />
                   {:else}
                     <div class="layer">{@render picture(shown.old, k, `opacity:${1 - mix / 100}`)}</div>
-                    <div class="layer">{@render picture(shown.now, k, `opacity:${mix / 100}`)}</div>
+                    <div class="layer add">{@render picture(shown.now, k, `opacity:${mix / 100}`)}</div>
                   {/if}
                 </div>
               </div>
@@ -129,16 +129,19 @@
   .plus { color: var(--add); }
   .minus { color: var(--del); }
   /* Squares behind see-through parts. */
-  .check { border-radius: 4px; overflow: hidden; background: repeating-conic-gradient(color-mix(in srgb, var(--text), transparent 90%) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
-  img { display: block; }
+  .check { border-radius: 4px; overflow: hidden; }
+  img { display: block; background: repeating-conic-gradient(color-mix(in srgb, var(--text), transparent 90%) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
   .crisp { image-rendering: pixelated; }
-  .stack { position: relative; }
+  .stack { position: relative; isolation: isolate; }
   .layer { position: absolute; inset: 0; }
+  /* Adds the two up, so that halfway through a fade nothing shows through solid pictures. */
+  .add { mix-blend-mode: plus-lighter; }
   .line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
   .over { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
   .stack:has(.over:focus-visible) { outline: 2px solid var(--accent); }
   .over::-webkit-slider-thumb { width: 1px; }
-  footer { flex: none; display: flex; align-items: center; gap: 20px; }
+  footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  footer > :global(*) { flex: none; }
   footer > span { margin-left: auto; }
   label { display: flex; align-items: center; gap: 10px; color: var(--muted); }
   label input { width: 160px; accent-color: var(--accent); }

@@ -123,6 +123,8 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | Search the history of every branch, by message, person, file or code | |
 | Find the commit that broke something, step by step | |
 | Compare images side by side, with a slider or by fading | |
+| Let Claude and other AI apps help, asking you first | |
+| Fix setup problems for you, such as a missing Git | |
 | Browse history, with a branch graph | |
 | Create and switch branches | |
 | Fetch, pull, push and publish | |

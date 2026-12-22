@@ -29,6 +29,7 @@
 </script>
 
 <div class="backdrop" transition:appear={{ duration: 140 }} role="presentation" {onkeydown}>
+  <div class="strip"></div>
   <div class="panel" bind:this={panel} role="dialog" aria-modal="true" aria-labelledby="{uid}-title" tabindex="-1" style:width="{width}px" transition:grow>
     <h1 id="{uid}-title">{title}</h1>
     {@render children()}
@@ -38,6 +39,8 @@
 
 <style>
   .backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgb(0 0 0 / 0.4); }
+  /* The top of the window still moves it while something is open over the app. */
+  .strip { position: absolute; top: 0; left: 0; width: 100%; height: 52px; --wails-draggable: drag; }
   .panel { position: relative; max-width: 94vw; padding: 24px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); outline: none; }
   h1 { margin: 0 30px 0 0; font-size: 16px; font-weight: 600; }
   .close { position: absolute; top: 18px; right: 18px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); transition: background var(--quick), color var(--quick); }

@@ -82,7 +82,7 @@
 
 <style>
   nav { width: 208px; flex: none; padding: 10px 8px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; --wails-draggable: drag; }
-  nav > * { --wails-draggable: no-drag; }
+  nav > :not(.space, h2) { --wails-draggable: no-drag; }
   .mac { padding-top: 48px; }
   .views { position: relative; }
   .highlight { position: absolute; inset: 0 0 auto; height: 36px; border-radius: 8px; background: var(--accent-soft); transition: transform var(--move) var(--ease), opacity var(--move); }

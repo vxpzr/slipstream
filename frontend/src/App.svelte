@@ -91,7 +91,6 @@
           </div>
         </div>
       {:else}
-        <div class="handle"></div>
         <Swap value={store.view === 'settings'} id={String} y={8}>
           {#snippet children(settings)}
             {#if settings}
@@ -112,6 +111,7 @@
             {/if}
           {/snippet}
         </Swap>
+        <div class="handle"></div>
       {/if}
     {/snippet}
   </Swap>

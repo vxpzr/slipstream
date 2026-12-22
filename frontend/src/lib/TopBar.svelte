@@ -54,7 +54,8 @@
       {/if}
     {/snippet}
   </Menu>
-  <button class="palette muted" onclick={() => store.togglePalette()}>Search commands{#if keys.label('palette')}<kbd>{keys.label('palette')}</kbd>{/if}</button>
+  <div class="space"></div>
+  <button class={['palette', 'muted', { short: keys.label('palette') }]} aria-label="Search commands" title="Search commands" onclick={() => store.togglePalette()}><span>Search commands</span>{#if keys.label('palette')}<kbd>{keys.label('palette')}</kbd>{/if}</button>
   <button class={['btn', 'sync', { primary: sync.enabled && sync.label !== 'Fetch', busy: store.syncing }]}
     disabled={!sync.enabled || store.syncing} onclick={press}>
     <Swap value={face} id={(f) => f.label} y={6}>
@@ -68,8 +69,11 @@
 <style>
   header { flex: none; height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); --wails-draggable: drag; }
   .controls { padding-right: 138px; }
-  header > :global(*) { --wails-draggable: no-drag; }
-  .palette { margin-left: auto; margin-right: 8px; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 7px; white-space: nowrap; transition: background var(--quick); }
+  header > :global(:not(.space)) { --wails-draggable: no-drag; }
+  /* Long names never take all the room: this much is always left to move the window by. */
+  .space { flex: 1 0 64px; align-self: stretch; --wails-draggable: drag; }
+  .palette { flex: none; margin-right: 8px; height: 32px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 7px; white-space: nowrap; transition: background var(--quick); }
+  @media (max-width: 1040px) { .short span { display: none; } }
   .palette:hover { background: var(--raised); }
   kbd { font: 11px var(--sans); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
   .sync { position: relative; flex: none; width: 152px; padding: 0; overflow: hidden; }

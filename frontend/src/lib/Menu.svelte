@@ -31,9 +31,9 @@
 </div>
 
 <style>
-  .menu { position: relative; min-width: 0; }
+  .menu { position: relative; min-width: 0; max-width: 280px; }
   .trigger {
-    display: flex; align-items: center; gap: 8px; height: 32px; max-width: 280px; padding: 0 10px; border-radius: 7px;
+    display: flex; align-items: center; gap: 8px; height: 32px; max-width: 100%; padding: 0 10px; border-radius: 7px;
     transition: background var(--quick);
   }
   .trigger:hover, .trigger.open { background: var(--raised); }
