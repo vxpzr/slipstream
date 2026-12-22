@@ -13,6 +13,7 @@
   import Tabs from '../lib/Tabs.svelte'
   import TidyView from '../lib/TidyView.svelte'
   import Timeline from '../lib/Timeline.svelte'
+  import { hunt } from '../lib/hunt.svelte'
   import { layout, type Spot } from '../lib/graph'
   import { place } from '../lib/menu'
   import { MOVE, appear, ms } from '../lib/motion'
@@ -21,7 +22,9 @@
   import { store, type Commit } from '../lib/store.svelte'
   import { ago } from '../lib/time'
 
-  const spots = $derived(layout(store.commits, store.status?.head ?? ''))
+  // While looking for what broke it, HEAD is somewhere in the middle of the branch.
+  const tip = $derived(hunt.now ? store.commits.find((c) => c.refs?.some((r) => refName(r) === hunt.now!.from))?.hash : store.status?.head)
+  const spots = $derived(layout(store.commits, tip ?? ''))
   type Line = { key: string; height: number; commit: Commit; spot: Spot | null }
   const items = $derived<Line[]>(store.commits.map((commit, i) => ({ key: commit.hash, height: 54, commit, spot: spots[i] })))
   const files = $derived(store.commitFiles?.files.map((file) => ({ key: `${store.commitFiles!.hash}:${file.path}`, height: 30, file })) ?? [])
@@ -41,6 +44,12 @@
     seen = search.asked
     field.focus()
     field.select()
+  })
+
+  const focus = $derived(hunt.now?.found?.hash ?? hunt.now?.testing?.hash)
+  $effect(() => {
+    const [to, on] = [focus, list]
+    if (to && on && !search.active) requestAnimationFrame(() => { if (on === list) on.show(to) })
   })
 
   function onSearchKey(e: KeyboardEvent) {
@@ -123,12 +132,14 @@
       <MotionList bind:this={list} items={v.items} selected={store.commit?.hash ?? null} label={v.found ? 'Commits that match' : 'Commits'} anchored={!v.found}
         onselect={(i) => (v.found ? search.pick(i.commit as Hit) : store.selectCommit(i.commit))} onend={() => { if (!v.found) void store.loadMoreCommits() }}>
         {#snippet row({ commit, spot })}
+          {const mark = $derived(hunt.mark(commit.hash))}
           <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="commit" oncontextmenu={(e) => { menu = { commit, ...place(e) }; void store.selectCommit(commit) }}>
+          <div class={['commit', { out: !mark && hunt.ruledOut.has(commit.hash) }]} oncontextmenu={(e) => { menu = { commit, ...place(e) }; void store.selectCommit(commit) }}>
             {#if spot}<Graph {spot} height={54} />{/if}
             <div class="text">
             <div class="line">
               <span class="truncate subject">{commit.subject}</span>
+              {#if mark}<span class={['mark', mark.kind]} transition:appear>{mark.text}</span>{/if}
               {#each (commit.refs ?? []).filter((r) => r !== 'HEAD' && !r.endsWith('/HEAD')).slice(0, 2) as ref}<span class="ref truncate g{(spot?.color ?? 0) % 7}" title={refName(ref)}>{refName(ref)}</span>{/each}
             </div>
             <div class="muted truncate">{commit.author}, {ago(commit.time)}{'why' in commit && reasons[String(commit.why)] ? ` · matches a ${reasons[String(commit.why)]}` : ''}</div>
@@ -203,6 +214,12 @@
   .list { flex: 1; min-height: 0; }
   .side { width: 330px; flex: none; display: flex; flex-direction: column; padding: 46px 0 6px; border-right: 1px solid var(--line); }
   .commit { height: 100%; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .commit { transition: opacity var(--move) var(--ease); }
+  .out { opacity: 0.42; }
+  .mark { flex: none; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c), transparent 85%); --c: var(--muted); }
+  .good { --c: var(--add); }
+  .bad { --c: var(--del); }
+  .now { --c: var(--accent); }
   .text { flex: 1; min-width: 0; }
   .line { display: flex; align-items: center; gap: 6px; }
   .subject { flex: 1; min-width: 0; font-weight: 500; }

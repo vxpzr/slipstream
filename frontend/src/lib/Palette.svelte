@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hunt } from './hunt.svelte'
   import { keys } from './keys.svelte'
   import { appear, grow } from './motion'
   import Picker, { type Choice } from './Picker.svelte'
@@ -30,6 +31,7 @@
       ...(store.status?.branch ? [{ key: 'rename', label: `Rename ${store.status.branch}…`, icon: 'edit', run: () => (work.asking = { kind: 'rename', branch: store.status!.branch }) } satisfies Choice] : []),
       { key: 'timeline', label: 'Undo something with the timeline', hint: keys.label('timeline'), icon: 'history', run: () => { store.view = 'history'; store.tab = 'timeline' } },
       { key: 'tidy', label: 'Tidy commits: reorder, combine or rename', hint: keys.label('tidy'), icon: 'grip', run: () => { store.view = 'history'; store.tab = 'tidy' } },
+      ...(hunt.canStart ? [{ key: 'hunt', label: 'Find what broke it…', hint: keys.label('hunt'), icon: 'search', run: () => hunt.ask() } satisfies Choice] : []),
       { key: 'undo-discard', label: 'Bring back the last discarded changes', icon: 'undo', run: () => void store.undoDiscard() },
       ...(store.canJoin ? [
         { key: 'merge', label: `Merge a branch into ${store.status!.branch}`, hint: keys.label('join'), icon: 'pulls', run: () => (store.combining = 'merge') },

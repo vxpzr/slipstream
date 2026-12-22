@@ -82,6 +82,9 @@ func (r *Repo) Commit(ctx context.Context, summary, body string) (string, error)
 	if strings.TrimSpace(summary) == "" {
 		return "", errors.New("Write a summary first.")
 	}
+	if err := r.notBisecting(); err != nil {
+		return "", err
+	}
 	if err := r.change(ctx, slowTimeout, commitMessage(summary, body), "commit", "--cleanup=whitespace", "-F", "-"); err != nil {
 		return "", err
 	}
@@ -91,7 +94,7 @@ func (r *Repo) Commit(ctx context.Context, summary, body string) (string, error)
 // UndoCommit removes the given commit and leaves its changes staged. It refuses
 // unless that commit is still the latest one and has not been pushed.
 func (r *Repo) UndoCommit(ctx context.Context, hash string) error {
-	if err := checkHash(hash); err != nil {
+	if err := errors.Join(checkHash(hash), r.notBisecting()); err != nil {
 		return err
 	}
 	head, err := r.head(ctx)
@@ -166,6 +169,9 @@ func (r *Repo) SwitchBranch(ctx context.Context, name string, remote bool) error
 	if err := checkBranchName(name); err != nil {
 		return err
 	}
+	if err := r.notBisecting(); err != nil {
+		return err
+	}
 	if remote {
 		return r.change(ctx, slowTimeout, "", "switch", "--track", name)
 	}
@@ -174,6 +180,9 @@ func (r *Repo) SwitchBranch(ctx context.Context, name string, remote bool) error
 
 func (r *Repo) CreateBranch(ctx context.Context, name string) error {
 	if err := checkBranchName(name); err != nil {
+		return err
+	}
+	if err := r.notBisecting(); err != nil {
 		return err
 	}
 	return r.change(ctx, quickTimeout, "", "switch", "-c", name)

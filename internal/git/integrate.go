@@ -129,6 +129,9 @@ func (r *Repo) Continue(ctx context.Context) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := r.notBisecting(); err != nil {
+		return nil, err
+	}
 	if s.Operation == "" {
 		return nil, errors.New("Nothing is in progress.")
 	}
@@ -149,6 +152,9 @@ func (r *Repo) Abort(ctx context.Context) error {
 	op := r.operation()
 	if op == "" {
 		return errors.New("Nothing is in progress.")
+	}
+	if op == bisecting {
+		return r.stopBisect(ctx)
 	}
 	return r.change(ctx, slowTimeout, "", op, "--abort")
 }

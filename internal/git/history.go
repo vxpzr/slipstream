@@ -32,7 +32,10 @@ func checkHash(hash string) error {
 // Log lists the current branch's commits, or every branch's, newest first.
 func (r *Repo) Log(ctx context.Context, all bool, skip, limit int) ([]Commit, error) {
 	what := []string{}
-	if r.hasHead(ctx) {
+	if r.operation() == bisecting {
+		// HEAD is somewhere in the past then, which would hide what came after it.
+		what = append(what, r.bisectStart(ctx))
+	} else if r.hasHead(ctx) {
 		what = append(what, "HEAD")
 	}
 	if all {
@@ -67,7 +70,7 @@ func parseLog(out string) []Commit {
 		c := Commit{Hash: strings.TrimSpace(f[0]), Parents: strings.Fields(f[1]), Author: f[2],
 			Time: t, Refs: []string{}, Subject: f[5], Body: strings.TrimSpace(f[6])}
 		for ref := range strings.SplitSeq(f[4], ", ") {
-			if ref != "" {
+			if ref != "" && !strings.HasPrefix(ref, "refs/bisect/") {
 				c.Refs = append(c.Refs, ref)
 			}
 		}

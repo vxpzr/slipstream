@@ -1,6 +1,7 @@
 import { Clipboard } from '@wailsio/runtime'
 import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { BranchInfo } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
+import { hunt } from './hunt.svelte'
 import type { MenuItem } from './menu'
 import { store, type Branch, type Commit } from './store.svelte'
 
@@ -53,6 +54,7 @@ class Work {
         : { icon: 'copy', label: `Copy to ${branch || 'this branch'}`, disabled: !idle || !plain, run: () => void this.copyHere(c) },
       { icon: 'copy', label: 'Copy to another branch…', disabled: !others || !plain, run: () => (this.asking = { kind: 'copy', commit: c }) },
       { icon: 'branch', label: 'New branch from here…', disabled: !!store.status?.operation, run: () => (this.asking = { kind: 'branch', commit: c }) },
+      { icon: 'search', label: 'Find what broke it since…', disabled: !hunt.canStart || c.hash === store.status?.head || (!here && store.commits.some((o) => o.hash === c.hash)), run: () => hunt.ask(c) },
       { icon: 'tag', label: 'Add a tag…', run: () => (this.asking = { kind: 'tag', commit: c }) },
       ...tagsOf(c).flatMap((t): MenuItem[] => [
         { icon: 'push', label: `Push tag ${t}`, disabled: !store.status?.hasRemote, run: () => void this.pushTag(t) },

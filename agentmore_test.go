@@ -353,3 +353,18 @@ func TestAgentTidies(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestAgentDuringASearch(t *testing.T) {
+	r := newAgentRig(t)
+	r.allow("ask")
+	r.fork()
+	r.git("bisect", "start", "HEAD", "HEAD~1")
+	text, err := r.call("status", nil)
+	if err != nil || !strings.Contains(text, "looking for the commit that broke something") || !strings.Contains(text, "It found ") {
+		t.Errorf("%q %v", text, err)
+	}
+	for tool, args := range map[string]map[string]any{"merge_branch": {"name": "side"}, "stop_merge": nil, "finish_merge": nil} {
+		text, err := r.call(tool, args)
+		r.refused(text, err, "finish that in Slipstream first")
+	}
+}

@@ -7,6 +7,7 @@
   import FixDialog from './lib/FixDialog.svelte'
   import Fork from './lib/Fork.svelte'
   import Guard from './lib/Guard.svelte'
+  import HuntDialog from './lib/HuntDialog.svelte'
   import Icon from './lib/Icon.svelte'
   import MergeDialog from './lib/MergeDialog.svelte'
   import NewPull from './lib/NewPull.svelte'
@@ -23,6 +24,7 @@
   import WorkDialog from './lib/WorkDialog.svelte'
   import { agents } from './lib/agents.svelte'
   import { builds } from './lib/builds.svelte'
+  import { hunt } from './lib/hunt.svelte'
   import { inbox } from './lib/inbox.svelte'
   import { keys } from './lib/keys.svelte'
   import { pulls, shared } from './lib/pulls.svelte'
@@ -54,7 +56,7 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing || hunt.asking) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && !['open', 'new', 'clone', 'settings'].includes(command.id)) return
     e.preventDefault()
@@ -125,6 +127,7 @@
 {#if store.cloning.open}<Clone />{/if}
 {#if store.creating}<NewRepo folder={store.creating.folder} />{/if}
 {#if store.publishing}<Publish />{/if}
+{#if hunt.asking}<HuntDialog good={hunt.asking.good} />{/if}
 {#if store.palette}<Palette />{/if}
 {#if store.fixing}{#key store.fixing}<FixDialog fix={store.fixing} />{/key}{/if}
 {#if agents.asks.length}{#key agents.asks[0].id}<AgentAsk ask={agents.asks[0]} more={agents.asks.length - 1} />{/key}{/if}

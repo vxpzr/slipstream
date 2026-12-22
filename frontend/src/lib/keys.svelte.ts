@@ -1,4 +1,5 @@
 import { builds } from './builds.svelte'
+import { hunt } from './hunt.svelte'
 import { inbox } from './inbox.svelte'
 import { pulls } from './pulls.svelte'
 import { search } from './search.svelte'
@@ -26,6 +27,7 @@ export const commands: Command[] = [
   { id: 'search', group: 'Go to', label: 'Search history', standard: 'Mod+F', run: () => search.open() },
   { id: 'timeline', group: 'Go to', label: 'Timeline', standard: 'Mod+Shift+H', run: () => { store.view = 'history'; store.tab = 'timeline' } },
   { id: 'tidy', group: 'Go to', label: 'Tidy commits', standard: 'Mod+Shift+E', run: () => { store.view = 'history'; store.tab = 'tidy' } },
+  { id: 'hunt', group: 'Go to', label: 'Find what broke it', standard: 'Mod+Shift+F', when: () => hunt.canStart, run: () => hunt.ask() },
   { id: 'pulls', group: 'Go to', label: 'Pull requests', standard: 'Mod+4', run: show('pulls') },
   { id: 'builds', group: 'Go to', label: 'Builds', standard: 'Mod+5', run: show('builds') },
   { id: 'submit', group: 'Changes and comments', label: 'Commit, or send a comment', standard: 'Mod+Enter', when: onChanges, run: () => void store.commitStaged() },

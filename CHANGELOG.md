@@ -5,6 +5,7 @@ What changed in each version of Slipstream, newest first.
 ## 0.1.2 (not released yet)
 
 - **Let Claude and other AI apps help.** They can connect to Slipstream to read your changes, history and builds, and to commit, merge, resolve conflicts, tidy commits, push, handle pull requests and run failed builds again. It's off until you turn it on in **Settings** > **AI apps**, and Slipstream asks you before anything changes.
+- **Find what broke it.** Tell Slipstream when things still worked, and it finds the commit that caused the problem. It takes you to a commit half way, you say whether it works there, and each answer rules out half of what's left. You can take back a wrong answer, and revert the culprit at the end.
 - **Search your history.** Press `Ctrl` `F` (`⌘` `F` on a Mac) to find commits on any branch by message, person, file name or commit ID, or by the code they added or removed. It opens the right file and marks the line.
 - **See what changed in a picture.** Images show before and after, side by side, with a slider, or by fading between them. It works with Git LFS too.
 - **Start new repositories and publish them.** Make a new one, or turn a folder you already have into one. Then **Publish** puts it on GitHub, private unless you say otherwise.

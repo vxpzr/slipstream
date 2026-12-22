@@ -493,6 +493,24 @@ func (s *RepoService) Abort(ctx context.Context, repo string) error {
 	return s.do(repo, func(r *git.Repo) error { return r.Abort(ctx) })
 }
 
+// PlanBisect says what looking for the commit that broke something would take, given one
+// where it still worked.
+func (s *RepoService) PlanBisect(ctx context.Context, repo, good string) (*git.BisectPlan, error) {
+	return with(s, repo, func(r *git.Repo) (*git.BisectPlan, error) { return r.PlanBisect(ctx, good) })
+}
+
+func (s *RepoService) StartBisect(ctx context.Context, repo, good string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.StartBisect(ctx, good) })
+}
+
+func (s *RepoService) AnswerBisect(ctx context.Context, repo, hash, answer string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.AnswerBisect(ctx, hash, answer) })
+}
+
+func (s *RepoService) UndoAnswer(ctx context.Context, repo string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.UndoAnswer(ctx) })
+}
+
 func (s *RepoService) UndoMove(ctx context.Context, repo, before, after string) error {
 	return s.doStep(ctx, repo, "other", "Undid a merge, rebase or pull", func(r *git.Repo) error { return r.UndoMove(ctx, before, after) })
 }

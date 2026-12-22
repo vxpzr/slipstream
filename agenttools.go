@@ -119,7 +119,12 @@ func (j *agentJob) status(ctx context.Context) (string, error) {
 	} else if s.Branch != "" {
 		b.WriteString("Not published to a remote\n")
 	}
-	if s.Operation != "" {
+	if s.Bisect != nil {
+		fmt.Fprintf(&b, "The user is looking for the commit that broke something. The files are at a commit being tested, and they go back to %s when it is over. Only the user can answer or stop it, in Slipstream. Nothing can be committed until then.\n", s.Bisect.From)
+		if f := s.Bisect.Found; f != nil {
+			fmt.Fprintf(&b, "It found %s  %s\n", f.Hash, f.Subject)
+		}
+	} else if s.Operation != "" {
 		fmt.Fprintf(&b, "A %s is in progress. Call conflicts to see what is left, then finish_merge, or stop_merge to go back.\n", s.Operation)
 	}
 	list := func(title string, files []git.File) {
@@ -440,6 +445,8 @@ func (j *agentJob) builds(ctx context.Context) (string, error) {
 // --- Changing. Each of these shows the user what will happen, and then makes sure that
 // it is still what they were shown.
 
+const searching = "The user is looking for the commit that broke something. They have to finish that in Slipstream first."
+
 type agentPlan struct {
 	ask AgentAsk
 	did string
@@ -450,6 +457,9 @@ func (j *agentJob) change(ctx context.Context, prepare func(ctx context.Context,
 	before, err := j.repo.Status(ctx)
 	if err != nil {
 		return "", err
+	}
+	if before.Bisect != nil {
+		return "", errors.New(searching)
 	}
 	if before.Operation != "" {
 		return "", fmt.Errorf("A %s is in progress. Finish or stop it first.", before.Operation)
@@ -462,6 +472,9 @@ func (j *agentJob) during(ctx context.Context, prepare func(ctx context.Context,
 	before, err := j.repo.Status(ctx)
 	if err != nil {
 		return "", err
+	}
+	if before.Bisect != nil {
+		return "", errors.New(searching)
 	}
 	if before.Operation == "" && len(before.Conflicted) == 0 { // restoring a stash can leave conflicts by themselves
 		return "", errors.New("Nothing is in progress.")

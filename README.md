@@ -49,6 +49,8 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **See how branches fit together:** **History** draws them as coloured lines, with your current branch always on the left. Click the branch button beside **Timeline** to switch between your branch and all of them.
 
+**Find what broke it:** press `Ctrl` `Shift` `F` and choose a commit from when things still worked, or right-click one in **History**. Slipstream puts your files back to a commit half way. Run your project, then click **It works** or **It's broken**. Each answer rules out half of what's left, so 1,000 commits take about 10 tests. Your branch doesn't change, you can take back a wrong answer, and at the end you can revert the commit it found.
+
 **Tidy commits before you push:** open **History** > **Tidy**, or press `Ctrl` `Shift` `E`. Drag a commit to move it, or drop it onto another to combine them, and click one to change its message. Nothing changes until you click **Save**, your files stay as they are, and you can undo it in the timeline. Moving commits needs Git 2.38 or newer.
 
 **Work with any commit:** right-click a commit in **History**, or click **…** beside its title. You can revert it, copy it to another branch without leaving yours, start a branch from it, or tag it. Right-click a branch in the branch menu to rename or delete it.
@@ -85,6 +87,7 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | `Ctrl` `1` to `4` | Switch between Inbox, Changes, History and Pull requests |
 | `Ctrl` `5` | Builds |
 | `Ctrl` `Shift` `E` | Tidy commits |
+| `Ctrl` `Shift` `F` | Find what broke it |
 | `Ctrl` `Shift` `H` | Timeline, to undo things |
 | `Ctrl` `F` | Search history |
 | `Ctrl` `O` | Open a repository |
@@ -118,6 +121,7 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | Clone and fork repositories | |
 | Create repositories and publish them to GitHub | |
 | Search the history of every branch, by message, person, file or code | |
+| Find the commit that broke something, step by step | |
 | Compare images side by side, with a slider or by fading | |
 | Browse history, with a branch graph | |
 | Create and switch branches | |

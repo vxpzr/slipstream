@@ -23,7 +23,7 @@
     run: () => { if (!b.current) void store.switchBranch(b) }, more: (at) => (more = { branch: b, ...at }),
   })),
     ...(store.canJoin ? [{ key: 'join', label: `Merge or rebase ${store.status!.branch}…`, icon: 'pulls', run: () => (store.combining = 'merge') } satisfies Choice] : [])])
-  const branch = $derived(store.status?.branch || (store.status?.head ? (store.status.rebasing || `Detached at ${store.status.head.slice(0, 7)}`) : '…'))
+  const branch = $derived(store.status?.branch || (store.status?.head ? (store.status.rebasing || `${store.status.bisect ? 'Testing' : 'Detached at'} ${store.status.head.slice(0, 7)}`) : '…'))
   const sync = $derived(store.sync)
   const face = $derived(store.syncing ? { ...sync, label: { fetch: 'Fetching', pull: 'Pulling', push: 'Pushing', publish: 'Publishing' }[sync.action], count: 0 } : sync)
 

@@ -2,6 +2,8 @@
 <script lang="ts">
   import { slide } from 'svelte/transition'
   import Dialog from './Dialog.svelte'
+  import HuntBar from './HuntBar.svelte'
+  import { hunt } from './hunt.svelte'
   import { MOVE, ms } from './motion'
   import { store } from './store.svelte'
 
@@ -13,8 +15,9 @@
 </script>
 
 {#if s?.operation}
-  <div class="bar" role="status" transition:slide={{ duration: ms(MOVE) }}>
-    <div class="row">
+  <div class={['bar', { hunt: s.operation === 'bisect' }]} transition:slide={{ duration: ms(MOVE) }}>
+    {#if s.operation === 'bisect'}<HuntBar />{:else}
+    <div class="row" role="status">
       <span class="dot"></span>
       <strong class="truncate">{what}</strong>
       <span class="muted grow">{left ? `${left} ${left === 1 ? 'file has' : 'files have'} conflicts` : 'No conflicts left'}</span>
@@ -22,10 +25,19 @@
       <button class="btn" onclick={() => (store.stopping = true)}>Stop</button>
       <button class="btn primary" disabled={left > 0 || store.joining} onclick={() => store.carryOn()}>{s.operation === 'rebase' && s.step < s.steps ? 'Continue' : `Finish ${words[s.operation]}`}</button>
     </div>
+    {/if}
   </div>
 {/if}
 
-{#if store.stopping && s?.operation}
+{#if store.stopping && s?.bisect}
+  <Dialog title="Stop looking?" onclose={() => (store.stopping = false)}>
+    <p>Your files go back to {s.bisect.from}. Your answers so far are forgotten.</p>
+    <div class="acts">
+      <button class="btn" onclick={() => (store.stopping = false)}>Keep going</button>
+      <button class="btn primary" onclick={() => hunt.finish()}>Stop looking</button>
+    </div>
+  </Dialog>
+{:else if store.stopping && s?.operation}
   <Dialog title="Stop the {words[s.operation]}?" onclose={() => (store.stopping = false)}>
     <p>Your branch goes back to how it was before the {words[s.operation]}. Conflicts you've already resolved will be lost.</p>
     <div class="acts">
@@ -37,6 +49,7 @@
 
 <style>
   .bar { flex: none; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--warn), var(--bg) 91%); }
+  .hunt { background: var(--panel); border-bottom: 0; }
   .row { height: 48px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
   .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
   strong { font-weight: 600; }

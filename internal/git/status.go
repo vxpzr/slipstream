@@ -18,21 +18,22 @@ type File struct {
 }
 
 type Status struct {
-	Branch     string `json:"branch"` // empty when HEAD is detached
-	Head       string `json:"head"`   // empty before the first commit
-	Upstream   string `json:"upstream"`
-	Ahead      int    `json:"ahead"`
-	Behind     int    `json:"behind"`
-	Stashes    int    `json:"stashes"` // older versions of Git leave this at 0
-	HasRemote  bool   `json:"hasRemote"`
-	Operation  string `json:"operation"` // merge, rebase, cherry-pick or revert in progress
-	Merging    string `json:"merging"`   // the other branch, during a merge
-	Rebasing   string `json:"rebasing"`  // the branch being moved, during a rebase
-	Step       int    `json:"step"`      // which of its commits this is
-	Steps      int    `json:"steps"`
-	Staged     []File `json:"staged"`
-	Unstaged   []File `json:"unstaged"`
-	Conflicted []File `json:"conflicted"`
+	Branch     string  `json:"branch"` // empty when HEAD is detached
+	Head       string  `json:"head"`   // empty before the first commit
+	Upstream   string  `json:"upstream"`
+	Ahead      int     `json:"ahead"`
+	Behind     int     `json:"behind"`
+	Stashes    int     `json:"stashes"` // older versions of Git leave this at 0
+	HasRemote  bool    `json:"hasRemote"`
+	Operation  string  `json:"operation"` // merge, rebase, cherry-pick, revert or bisect in progress
+	Merging    string  `json:"merging"`   // the other branch, during a merge
+	Rebasing   string  `json:"rebasing"`  // the branch being moved, during a rebase
+	Step       int     `json:"step"`      // which of its commits this is
+	Steps      int     `json:"steps"`
+	Staged     []File  `json:"staged"`
+	Unstaged   []File  `json:"unstaged"`
+	Conflicted []File  `json:"conflicted"`
+	Bisect     *Bisect `json:"bisect"` // only during one
 }
 
 func (r *Repo) Status(ctx context.Context) (*Status, error) {
@@ -51,16 +52,18 @@ func (r *Repo) Status(ctx context.Context) (*Status, error) {
 	}
 	s.HasRemote = strings.TrimSpace(remotes.out) != ""
 	r.describe(s)
+	r.addBisect(ctx, s)
 	return s, nil
 }
 
-// Operation is what Git is in the middle of: merge, rebase, cherry-pick, revert or nothing.
+// Operation is what Git is in the middle of: merge, rebase, cherry-pick, revert, bisect or nothing.
 func (r *Repo) Operation() string { return r.operation() }
 
 func (r *Repo) operation() string {
 	for _, op := range []struct{ file, name string }{
 		{"rebase-merge", "rebase"}, {"rebase-apply", "rebase"},
 		{"MERGE_HEAD", "merge"}, {"CHERRY_PICK_HEAD", "cherry-pick"}, {"REVERT_HEAD", "revert"},
+		{"BISECT_LOG", bisecting},
 	} {
 		if _, err := os.Stat(filepath.Join(r.gitDir, op.file)); err == nil {
 			return op.name

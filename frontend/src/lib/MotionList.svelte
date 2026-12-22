@@ -8,7 +8,7 @@
 
 <script lang="ts" generics="T extends Row">
   import { tick, untrack, type Snippet } from 'svelte'
-  import { appear, setRapid } from './motion'
+  import { appear, ms, setRapid } from './motion'
 
   let { items, selected, label, row, onselect, onactivate, onend, anchored = false, focusable = true }: {
     items: T[]
@@ -102,6 +102,13 @@
 
   export function activate() {
     if (items[selectedIndex]) onactivate?.(items[selectedIndex])
+  }
+
+  /** Scrolls to a row, unless it can be seen already. */
+  export function show(key: string) {
+    const i = items.findIndex((it) => it.key === key)
+    if (i < 0 || (tops[i] >= box.scrollTop && tops[i + 1] <= box.scrollTop + box.clientHeight)) return
+    box.scrollTo({ top: tops[i] - box.clientHeight / 3, behavior: ms(1) ? 'smooth' : 'auto' })
   }
 
   function reveal(i: number) {

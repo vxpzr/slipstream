@@ -117,7 +117,7 @@ func (j *agentJob) conflicts(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if len(s.Conflicted) == 0 {
-		if s.Operation != "" {
+		if s.Operation != "" && s.Bisect == nil {
 			return "No conflicts are left. Call finish_merge to finish the " + s.Operation + ".", nil
 		}
 		return "There are no conflicts.", nil

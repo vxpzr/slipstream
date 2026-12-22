@@ -136,7 +136,7 @@ func (r *Repo) CopyTo(ctx context.Context, hash, branch string) (bool, error) {
 
 // BranchFrom starts a branch at a commit and switches to it.
 func (r *Repo) BranchFrom(ctx context.Context, name, hash string) error {
-	if err := errors.Join(checkBranchName(name), checkHash(hash)); err != nil {
+	if err := errors.Join(checkBranchName(name), checkHash(hash), r.notBisecting()); err != nil {
 		return err
 	}
 	return r.change(ctx, slowTimeout, "", "switch", "--no-track", "-c", name, hash)
