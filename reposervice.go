@@ -376,6 +376,72 @@ func (s *RepoService) CreateBranch(ctx context.Context, repo, name string) error
 	return s.doStep(ctx, repo, "branch", "Created "+name, func(r *git.Repo) error { return r.CreateBranch(ctx, name) })
 }
 
+func (s *RepoService) BranchFrom(ctx context.Context, repo, name, hash string) error {
+	return s.doStep(ctx, repo, "branch", "Created "+name, func(r *git.Repo) error { return r.BranchFrom(ctx, name, hash) })
+}
+
+func (s *RepoService) RenameBranch(ctx context.Context, repo, from, to string) (string, error) {
+	return step(ctx, s, repo, "branch", "Renamed "+from+" to "+to, func(r *git.Repo) (string, error) { return r.RenameBranch(ctx, from, to) })
+}
+
+func (s *RepoService) BranchInfo(ctx context.Context, repo, name string) (*git.BranchInfo, error) {
+	return with(s, repo, func(r *git.Repo) (*git.BranchInfo, error) { return r.BranchInfo(ctx, name) })
+}
+
+func (s *RepoService) DeleteBranch(ctx context.Context, repo, name string) error {
+	return s.doStep(ctx, repo, "branch", "Deleted "+name, func(r *git.Repo) error { return r.DeleteBranch(ctx, name) })
+}
+
+func (s *RepoService) DeleteUpstream(ctx context.Context, repo, name string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.DeleteUpstream(ctx, name) })
+}
+
+func (s *RepoService) CommitInfo(ctx context.Context, repo, hash string) (*git.Commit, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Commit, error) { return r.CommitInfo(ctx, hash) })
+}
+
+// aboutCommit is a step whose title names a commit.
+func aboutCommit[T any](ctx context.Context, s *RepoService, repo, kind, verb, hash, rest string, fn func(*git.Repo) (T, error)) (T, error) {
+	r, err := s.repo(repo)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return step(ctx, s, repo, kind, verb+" "+quote(r.Subject(ctx, hash))+rest, fn)
+}
+
+func (s *RepoService) Revert(ctx context.Context, repo, hash string) (*git.Outcome, error) {
+	return aboutCommit(ctx, s, repo, "revert", "Reverted", hash, "", func(r *git.Repo) (*git.Outcome, error) { return r.Revert(ctx, hash) })
+}
+
+func (s *RepoService) Pick(ctx context.Context, repo, hash string) (*git.Outcome, error) {
+	return aboutCommit(ctx, s, repo, "copy", "Copied", hash, " here", func(r *git.Repo) (*git.Outcome, error) { return r.Pick(ctx, hash) })
+}
+
+func (s *RepoService) CopyTo(ctx context.Context, repo, hash, branch string) (bool, error) {
+	return aboutCommit(ctx, s, repo, "copy", "Copied", hash, " to "+branch, func(r *git.Repo) (bool, error) { return r.CopyTo(ctx, hash, branch) })
+}
+
+func (s *RepoService) Tag(ctx context.Context, repo, name, hash string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.Tag(ctx, name, hash) })
+}
+
+func (s *RepoService) DeleteTag(ctx context.Context, repo, name string) (string, error) {
+	return with(s, repo, func(r *git.Repo) (string, error) { return r.DeleteTag(ctx, name) })
+}
+
+func (s *RepoService) RestoreTag(ctx context.Context, repo, name, was string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.RestoreTag(ctx, name, was) })
+}
+
+func (s *RepoService) PushTag(ctx context.Context, repo, name string) error {
+	return s.do(repo, func(r *git.Repo) error { return r.PushTag(ctx, name) })
+}
+
+func (s *RepoService) Blame(ctx context.Context, repo, hash, path string) (*git.Blame, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Blame, error) { return r.Blame(ctx, hash, path) })
+}
+
 func (s *RepoService) Fetch(ctx context.Context, repo string) error {
 	return s.do(repo, func(r *git.Repo) error { return r.Fetch(ctx) })
 }

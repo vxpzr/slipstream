@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import ContextMenu from '../lib/ContextMenu.svelte'
   import DiffPane from '../lib/DiffPane.svelte'
   import Graph from '../lib/Graph.svelte'
   import FileRow from '../lib/FileRow.svelte'
@@ -10,8 +12,10 @@
   import TidyView from '../lib/TidyView.svelte'
   import Timeline from '../lib/Timeline.svelte'
   import { layout } from '../lib/graph'
+  import { place } from '../lib/menu'
   import { appear } from '../lib/motion'
-  import { store } from '../lib/store.svelte'
+  import { work } from '../lib/work.svelte'
+  import { store, type Commit } from '../lib/store.svelte'
   import { ago } from '../lib/time'
 
   const spots = $derived(layout(store.commits, store.status?.head ?? ''))
@@ -40,6 +44,14 @@
     expanded = !expanded
     if (!expanded) scroller?.scrollTo({ top: 0 })
   }
+
+  let menu = $state.raw<{ commit: Commit; x: number; y: number } | null>(null)
+  let page = $state('')
+  $effect(() => {
+    const repo = store.repo
+    page = ''
+    if (repo) void api.WebPage(repo.path).then((p) => { if (repo === store.repo) page = p }, () => {})
+  })
 
   const refName = (ref: string) => ref.replace(/^HEAD -> /, '').replace(/^tag: /, '')
 </script>
@@ -70,7 +82,8 @@
       <MotionList items={v.items} selected={store.commit?.hash ?? null} label="Commits" anchored
         onselect={(i) => store.selectCommit(i.commit)} onend={() => store.loadMoreCommits()}>
         {#snippet row({ commit, spot })}
-          <div class="commit">
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="commit" oncontextmenu={(e) => { menu = { commit, ...place(e) }; void store.selectCommit(commit) }}>
             <Graph {spot} height={54} />
             <div class="text">
             <div class="line">
@@ -100,6 +113,9 @@
             {/if}
           {/snippet}
         </Swap>
+        {#if store.commit}
+          <button class="dots" aria-label="More to do with this commit" title="More" onclick={(e) => (menu = { commit: store.commit!, ...place(e) })}><Icon name="more" /></button>
+        {/if}
         {#if long}
           <button class="more" aria-expanded={expanded} transition:appear onclick={toggleNotes}>
             {expanded ? 'Show less' : 'Show all notes'}<span class={['turn', { up: expanded }]}><Icon name="chevron" size={14} /></span>
@@ -113,7 +129,7 @@
             {#snippet row({ file })}<div class="file"><FileRow {file} /></div>{/snippet}
           </MotionList>
         </div>
-        <div class="diff"><DiffPane loaded={store.commitDiff} empty="This commit changes no files" /></div>
+        <div class="diff"><DiffPane loaded={store.commitDiff} history={store.commitFile?.kind === 'deleted' ? undefined : store.commit?.hash} empty="This commit changes no files" /></div>
       </div>
     </section>
   </div>
@@ -122,6 +138,9 @@
 </Swap>
 </div>
 </div>
+{#if menu}
+  {#key menu}<ContextMenu x={menu.x} y={menu.y} label={menu.commit.subject} items={work.commitMenu(menu.commit, page)} onclose={() => (menu = null)} />{/key}
+{/if}
 
 <style>
   .page { position: relative; height: 100%; }
@@ -145,7 +164,9 @@
   .cut::after { opacity: 1; }
   .info { height: 100%; overflow: auto; user-select: text; }
   .cut .info { overflow: hidden; }
-  .notes { padding: 18px 20px; }
+  .notes { padding: 18px 60px 18px 20px; }
+  .dots { position: absolute; top: 13px; right: 14px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); transition: background var(--quick), color var(--quick); }
+  .dots:hover { background: var(--accent-soft); color: var(--text); }
   .more { position: absolute; z-index: 1; right: 18px; bottom: 10px; height: 28px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 4px; border-radius: 7px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; transition: background var(--quick); }
   .more:hover { background: var(--line); }
   .turn { transition: transform var(--move) var(--ease); }

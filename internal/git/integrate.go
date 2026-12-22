@@ -201,19 +201,10 @@ func (r *Repo) rewritten(ctx context.Context) (*upstream, error) {
 		return nil, err
 	}
 	branch := "refs/heads/" + s.Branch
-	res, err := r.read(ctx, "for-each-ref", "--format=%(upstream)%1f%(upstream:remotename)%1f%(upstream:remoteref)", branch)
-	if err != nil {
+	up, err := r.upstreamOf(ctx, branch)
+	if err != nil || up == nil {
 		return nil, err
 	}
-	f := strings.Split(strings.TrimSpace(res.out), "\x1f")
-	if len(f) != 3 || f[1] == "" || f[1] == "." || f[2] == "" {
-		return nil, nil
-	}
-	tip, err := r.read(ctx, "rev-parse", "--verify", f[0]+"^{commit}")
-	if err != nil {
-		return nil, err
-	}
-	up := &upstream{hash: strings.TrimSpace(tip.out), remote: f[1], ref: f[2]}
 	log, err := r.read(ctx, "reflog", "show", "--format=%H", branch, "--")
 	if err != nil {
 		return nil, err

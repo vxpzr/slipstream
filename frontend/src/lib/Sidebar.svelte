@@ -7,6 +7,8 @@
   import UpdateButton from './UpdateButton.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import Icon from './Icon.svelte'
+  import Mark from './Mark.svelte'
+  import { builds } from './builds.svelte'
   import { inbox } from './inbox.svelte'
   import { MOVE, appear, ms } from './motion'
   import { store, type RepoInfo, type View } from './store.svelte'
@@ -17,6 +19,7 @@
     { view: 'changes', label: 'Changes' },
     { view: 'history', label: 'History' },
     { view: 'pulls', label: 'Pull requests' },
+    { view: 'builds', label: 'Builds' },
   ]
   const at = $derived(nav.findIndex((n) => n.view === store.view))
   const changed = $derived(new Set(store.files().map((f) => f.path)).size)
@@ -53,6 +56,7 @@
         <Icon name={view} />{label}
         {#if view === 'inbox' && inbox.count}<span class="count" transition:appear>{inbox.count}</span>{/if}
         {#if view === 'changes' && changed}<span class="count" transition:appear>{changed}</span>{/if}
+        {#if view === 'builds' && builds.state}<span class="count" transition:appear><Mark state={builds.state} /></span>{/if}
       </button>
     {/each}
   </div>

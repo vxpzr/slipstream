@@ -1,12 +1,13 @@
 <!-- A filter box over a list, used by the branch menu, repo menu and command palette. -->
 <script lang="ts" module>
-  export type Choice = { key: string; label: string; hint?: string; icon?: IconName; current?: boolean; run: () => void }
+  export type Choice = { key: string; label: string; hint?: string; icon?: IconName; current?: boolean; run: () => void; /** Opens a menu of more to do with it. */ more?: (at: { x: number; y: number }) => void }
 </script>
 
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import MotionList from './MotionList.svelte'
+  import { place } from './menu'
   import { setRapid } from './motion'
 
   let { choices, placeholder, extra, onpick, height = 260 }: {
@@ -60,11 +61,12 @@
       onselect={(r) => (wanted = r.key)} onactivate={(r) => pick(r.choice)}>
       {#snippet row({ choice })}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="choice" onclick={() => pick(choice)}>
+        <div class="choice" onclick={() => pick(choice)} oncontextmenu={(e) => choice.more?.(place(e))}>
           {#if choice.icon}<Icon name={choice.icon} />{/if}
           <span class="truncate label">{choice.label}</span>
           {#if choice.hint}<span class="muted truncate hint">{choice.hint}</span>{/if}
           {#if choice.current}<Icon name="check" />{/if}
+          {#if choice.more}<button class="more" aria-label="More for {choice.label}" title="More" onclick={(e) => { e.stopPropagation(); choice.more!(place(e)) }}><Icon name="more" /></button>{/if}
         </div>
       {/snippet}
     </MotionList>
@@ -76,6 +78,9 @@
   .list { position: relative; margin-bottom: 6px; transition: height var(--move) var(--ease); }
   .none { position: absolute; inset: 0; display: grid; place-items: center; }
   .choice { height: 100%; padding: 0 16px; display: flex; align-items: center; gap: 9px; cursor: pointer; }
+  .more { flex: none; width: 26px; height: 26px; margin-right: -8px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); opacity: 0; transition: opacity var(--quick), background var(--quick), color var(--quick); }
+  .choice:hover .more, .more:focus-visible { opacity: 1; }
+  .more:hover { background: var(--line); color: var(--text); }
   .label { flex: 1; }
   .hint { max-width: 45%; font-size: 12px; }
 </style>

@@ -76,6 +76,40 @@ type original struct {
 	hash, tree, parent, name, email, date, message string
 }
 
+// originals reads the latest commits up to one, by hash.
+func (r *Repo) originals(ctx context.Context, count int, head string) (map[string]original, error) {
+	res, err := r.read(ctx, "log", "-z", "--no-show-signature", "--date=raw", "--max-count="+fmt.Sprint(count),
+		"--format=%H%x1f%T%x1f%P%x1f%an%x1f%ae%x1f%ad%x1f%B", head, "--")
+	if err != nil {
+		return nil, err
+	}
+	commits := map[string]original{}
+	for rec := range strings.SplitSeq(res.out, "\x00") {
+		if f := strings.SplitN(rec, "\x1f", 7); len(f) == 7 {
+			hash := strings.TrimSpace(f[0])
+			commits[hash] = original{hash, f[1], f[2], f[3], f[4], f[5], f[6]}
+		}
+	}
+	return commits, nil
+}
+
+// signing is how to sign new commits, if the user has that turned on.
+func (r *Repo) signing(ctx context.Context) ([]string, error) {
+	res, err := r.read(ctx, "config", "--type=bool", "--default=false", "--get", "commit.gpgsign")
+	if err != nil || strings.TrimSpace(res.out) != "true" {
+		return nil, err
+	}
+	return []string{"-S"}, nil
+}
+
+// recommit makes a commit by the same author as another one. Nothing points to it yet.
+func (r *Repo) recommit(ctx context.Context, from original, tree, parent, message string, sign []string) (string, error) {
+	author := withEnv(ctx, "GIT_AUTHOR_NAME="+from.name, "GIT_AUTHOR_EMAIL="+from.email, "GIT_AUTHOR_DATE=@"+from.date)
+	args := append([]string{"commit-tree", tree, "-p", parent}, sign...)
+	res, err := run(author, r.Path, slowTimeout, message, append(args, "-F", "-")...)
+	return strings.TrimSpace(res.out), err
+}
+
 // CheckTidy says what is wrong with a new arrangement, or returns nil if it works.
 func (r *Repo) CheckTidy(ctx context.Context, head string, groups []TidyGroup) (*TidyProblem, error) {
 	_, problem, err := r.arrange(ctx, head, groups)
@@ -92,9 +126,9 @@ func (r *Repo) Tidy(ctx context.Context, head string, groups []TidyGroup) error 
 	if problem != nil {
 		return errors.New("Those commits can't go in that order.")
 	}
-	sign := []string{}
-	if res, err := r.read(ctx, "config", "--type=bool", "--get", "commit.gpgsign"); err == nil && strings.TrimSpace(res.out) == "true" {
-		sign = append(sign, "-S")
+	sign, err := r.signing(ctx)
+	if err != nil {
+		return err
 	}
 	tip := plan.base
 	for i, g := range groups {
@@ -107,13 +141,9 @@ func (r *Repo) Tidy(ctx context.Context, head string, groups []TidyGroup) error 
 			tip = first.hash // nothing about it has changed
 			continue
 		}
-		author := withEnv(ctx, "GIT_AUTHOR_NAME="+first.name, "GIT_AUTHOR_EMAIL="+first.email, "GIT_AUTHOR_DATE=@"+first.date)
-		args := append([]string{"commit-tree", plan.trees[i], "-p", tip}, sign...)
-		res, err := run(author, r.Path, slowTimeout, message, append(args, "-F", "-")...)
-		if err != nil {
+		if tip, err = r.recommit(ctx, first, plan.trees[i], tip, message, sign); err != nil {
 			return err
 		}
-		tip = strings.TrimSpace(res.out)
 	}
 	if tip == head {
 		return errors.New("There is nothing to change.")
@@ -156,17 +186,9 @@ func (r *Repo) arrange(ctx context.Context, head string, groups []TidyGroup) (*a
 		return fail("The branch has changed since. Look again before tidying it.")
 	}
 
-	res, err := r.read(ctx, "log", "-z", "--no-show-signature", "--date=raw", "--max-count="+fmt.Sprint(len(list.Commits)),
-		"--format=%H%x1f%T%x1f%P%x1f%an%x1f%ae%x1f%ad%x1f%B", head, "--")
+	commits, err := r.originals(ctx, len(list.Commits), head)
 	if err != nil {
 		return nil, nil, err
-	}
-	commits := map[string]original{}
-	for rec := range strings.SplitSeq(res.out, "\x00") {
-		if f := strings.SplitN(rec, "\x1f", 7); len(f) == 7 {
-			hash := strings.TrimSpace(f[0])
-			commits[hash] = original{hash, f[1], f[2], f[3], f[4], f[5], f[6]}
-		}
 	}
 	base := commits[list.Commits[len(list.Commits)-1].Hash].parent
 	at, err := r.read(ctx, "rev-parse", "--verify", base+"^{tree}")

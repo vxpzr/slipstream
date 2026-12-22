@@ -16,10 +16,14 @@
   import TopBar from './lib/TopBar.svelte'
   import UpdateButton from './lib/UpdateButton.svelte'
   import WindowControls, { isMac } from './lib/WindowControls.svelte'
+  import WorkDialog from './lib/WorkDialog.svelte'
+  import { builds } from './lib/builds.svelte'
   import { inbox } from './lib/inbox.svelte'
   import { keys } from './lib/keys.svelte'
   import { pulls, shared } from './lib/pulls.svelte'
   import { store } from './lib/store.svelte'
+  import { work } from './lib/work.svelte'
+  import Builds from './views/Builds.svelte'
   import Changes from './views/Changes.svelte'
   import Inbox from './views/Inbox.svelte'
   import History from './views/History.svelte'
@@ -34,12 +38,17 @@
     untrack(() => inbox.start(login))
   })
 
+  $effect(() => {
+    const [repo, login, branch] = [store.repo?.path ?? '', store.account?.login ?? '', store.status?.branch ?? '']
+    untrack(() => void builds.start(repo, login, branch))
+  })
+
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || keys.recording) return
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.cloning.open) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || work.asking || store.cloning.open) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && !['open', 'clone', 'settings'].includes(command.id)) return
     e.preventDefault()
@@ -64,6 +73,7 @@
                   {#if viewOf(v) === 'changes'}<Changes />
                   {:else if viewOf(v) === 'history'}<History />
                   {:else if viewOf(v) === 'pulls'}<Pulls />
+                  {:else if viewOf(v) === 'builds'}<Builds />
                   {:else if viewOf(v) === 'settings'}<Settings />
                   {:else}<Inbox />
                   {/if}
@@ -104,6 +114,7 @@
 {#if store.combining}<Combine />{/if}
 {#if store.forking}<Fork />{/if}
 {#if store.guard}<Guard />{/if}
+{#if work.asking}<WorkDialog ask={work.asking} />{/if}
 {#if store.cloning.open}<Clone />{/if}
 {#if store.palette}<Palette />{/if}
 <Toasts />

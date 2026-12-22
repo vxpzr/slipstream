@@ -8,7 +8,7 @@
   import { ago } from './time'
 
   const icons: Record<string, IconName> = {
-    commit: 'check', uncommit: 'undo', tidy: 'grip', merge: 'pulls', rebase: 'pulls', pull: 'pull', switch: 'branch', branch: 'branch', back: 'history', discard: 'undo', stash: 'stash',
+    commit: 'check', uncommit: 'undo', tidy: 'grip', revert: 'undo', copy: 'copy', 'cherry-pick': 'copy', merge: 'pulls', rebase: 'pulls', pull: 'pull', switch: 'branch', branch: 'branch', back: 'history', discard: 'undo', stash: 'stash',
   }
 
   let picked = $state<string | null>(null)

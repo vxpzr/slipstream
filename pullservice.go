@@ -103,6 +103,26 @@ func (s *PullService) Create(ctx context.Context, repo git.Slug, p github.NewPul
 	return s.github.CreatePull(ctx, repo, p)
 }
 
+func (s *PullService) Builds(ctx context.Context, repo git.Slug, branch string) ([]github.Build, error) {
+	return s.github.Builds(ctx, repo, branch)
+}
+
+func (s *PullService) Jobs(ctx context.Context, repo git.Slug, build int64) ([]github.Job, error) {
+	return s.github.Jobs(ctx, repo, build)
+}
+
+func (s *PullService) StepLog(ctx context.Context, repo git.Slug, job int64, step github.JobStep) (*github.StepLog, error) {
+	return s.github.StepLog(ctx, repo, job, step)
+}
+
+func (s *PullService) Rerun(ctx context.Context, repo git.Slug, build int64, failed bool) error {
+	return s.github.Rerun(ctx, repo, build, failed)
+}
+
+func (s *PullService) StopBuild(ctx context.Context, repo git.Slug, build int64) error {
+	return s.github.StopBuild(ctx, repo, build)
+}
+
 func (s *PullService) MarkReady(ctx context.Context, id string) error {
 	return s.github.MarkReady(ctx, id)
 }

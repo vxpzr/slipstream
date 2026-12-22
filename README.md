@@ -45,6 +45,12 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Tidy commits before you push:** open **History** > **Tidy**, or press `Ctrl` `Shift` `E`. Drag a commit to move it, or drop it onto another to combine them, and click one to change its message. Nothing changes until you click **Save**, your files stay as they are, and you can undo it in the timeline. Moving commits needs Git 2.38 or newer.
 
+**Work with any commit:** right-click a commit in **History**, or click **…** beside its title. You can revert it, copy it to another branch without leaving yours, start a branch from it, or tag it. Right-click a branch in the branch menu to rename or delete it.
+
+**See who changed a line:** click the clock button above a file's changes. Each line shows the commit it came from. Click one, then **Go to before this** to see the file as it was before that commit.
+
+**Watch your builds:** **Builds** shows how GitHub Actions is going for your branch, and tells you when a build passes or fails. It opens the part of the log that went wrong, and you can run failed jobs again from there.
+
 **Undo almost anything:** open **History** > **Timeline**, or press `Ctrl` `Shift` `H`. It lists your commits, merges, rebases, pulls and branch changes, even ones made in a terminal. Pick one and click **Go back to before this**. Changes you haven't committed are never overwritten, and going back can be undone too. It remembers 30 days, and only changes your computer, not GitHub.
 
 **Keep secrets out:** if a commit looks like it holds a password or key, or a file too big for GitHub, Slipstream asks before saving it. The check happens on your computer. It knows the common kinds, so still look for yourself. You can turn it off in **Settings** > **General**.
@@ -67,6 +73,7 @@ On a Mac, use `⌘` in place of `Ctrl`.
 |---|---|
 | `Ctrl` `K` | Search for any command, branch or repository |
 | `Ctrl` `1` to `4` | Switch between Inbox, Changes, History and Pull requests |
+| `Ctrl` `5` | Builds |
 | `Ctrl` `Shift` `E` | Tidy commits |
 | `Ctrl` `Shift` `H` | Timeline, to undo things |
 | `Ctrl` `O` | Open a repository |
@@ -90,6 +97,8 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | Code in colour, for more than 50 languages | |
 | Commit only the lines you pick | |
 | Reorder, combine and rename commits by dragging | |
+| Watch builds, read their logs and run them again | |
+| See who last changed each line, and go back through time | |
 | Undo almost anything from a timeline | |
 | A warning before you commit a secret or a huge file | |
 | Stash changes for later | |

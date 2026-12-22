@@ -55,6 +55,8 @@
       discard: file.group === 'unstaged' ? (lines) => void store.discardLines(lines) : undefined,
     }
   })
+  /** Whether the open file has a history to look at. */
+  const tracked = $derived(all.some((f) => f.path === store.selected?.path && f.group === store.selected.group && !['untracked', 'added', 'deleted'].includes(f.kind)))
   const hint = $derived(
     store.committing ? 'Committing…'
       : staged.length ? `Commit ${staged.length} ${staged.length === 1 ? 'file' : 'files'} to ${store.status?.branch || 'HEAD'}`
@@ -115,7 +117,7 @@
   <section class="detail">
     <Swap value={{ stash: store.stash, conflict: store.stash ? null : store.conflict }} id={(v) => v.stash?.hash ?? v.conflict?.id ?? ''} duration={140}>
       {#snippet children(v)}
-        {#if v.stash}<StashView stash={v.stash} />{:else if v.conflict}<ConflictView path={v.conflict.path} conflict={v.conflict.conflict} />{:else}<DiffPane loaded={store.diff} {pick} empty={all.length ? 'Pick a file to see its changes' : ''} />{/if}
+        {#if v.stash}<StashView stash={v.stash} />{:else if v.conflict}<ConflictView path={v.conflict.path} conflict={v.conflict.conflict} />{:else}<DiffPane loaded={store.diff} {pick} history={tracked ? '' : undefined} empty={all.length ? 'Pick a file to see its changes' : ''} />{/if}
       {/snippet}
     </Swap>
   </section>

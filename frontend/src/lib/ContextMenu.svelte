@@ -6,7 +6,7 @@
   import { grow } from './motion'
 
   let { x, y, label, items, onclose }: { x: number; y: number; label: string; items: MenuItem[]; onclose: () => void } = $props()
-  const width = 208
+  const width = 232
   const height = $derived(items.length * 32 + items.filter((i) => i.apart).length * 9 + 12)
   const left = $derived(Math.max(8, Math.min(x, window.innerWidth - width - 8)))
   const below = $derived(y + height + 8 <= window.innerHeight)
@@ -38,7 +38,7 @@
   style:left="{left}px" style:top="{top}px" style:width="{width}px" style:transform-origin="{x - left}px {below ? 0 : height}px" transition:grow>
   {#each items as item}
     {#if item.apart}<div class="line"></div>{/if}
-    <button role="menuitem" disabled={item.disabled} onclick={() => { onclose(); item.run() }}><Icon name={item.icon} />{item.label}</button>
+    <button role="menuitem" disabled={item.disabled} onclick={() => { onclose(); item.run() }}><Icon name={item.icon} /><span class="truncate">{item.label}</span></button>
   {/each}
 </div>
 

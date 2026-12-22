@@ -4,6 +4,7 @@
   import Picker, { type Choice } from './Picker.svelte'
   import { pulls } from './pulls.svelte'
   import { store } from './store.svelte'
+  import { work } from './work.svelte'
 
   const onclose = () => store.togglePalette()
 
@@ -25,6 +26,7 @@
         { key: 'stash', label: 'Stash all changes', hint: keys.label('stash'), icon: 'stash', run: () => void store.saveStash() },
       ] satisfies Choice[] : []),
       { key: 'all-branches', label: store.allBranches ? 'Show only this branch in History' : 'Show all branches in History', icon: 'branch', run: () => { store.view = 'history'; store.tab = 'commits'; void store.setAllBranches(!store.allBranches) } },
+      ...(store.status?.branch ? [{ key: 'rename', label: `Rename ${store.status.branch}…`, icon: 'edit', run: () => (work.asking = { kind: 'rename', branch: store.status!.branch }) } satisfies Choice] : []),
       { key: 'timeline', label: 'Undo something with the timeline', hint: keys.label('timeline'), icon: 'history', run: () => { store.view = 'history'; store.tab = 'timeline' } },
       { key: 'tidy', label: 'Tidy commits: reorder, combine or rename', hint: keys.label('tidy'), icon: 'grip', run: () => { store.view = 'history'; store.tab = 'tidy' } },
       { key: 'undo-discard', label: 'Bring back the last discarded changes', icon: 'undo', run: () => void store.undoDiscard() },

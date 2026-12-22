@@ -6,7 +6,7 @@ import { settings } from './settings.svelte'
 import { updates } from './updates.svelte'
 
 export type { Branch, Commit, Conflict, Diff, DiffLine, File, RepoInfo, Return, Stash, Status, Step }
-export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'settings'
+export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'builds' | 'settings'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
 export type Side = 'ours' | 'theirs'
@@ -437,7 +437,7 @@ class Store {
   }
 
   /** Runs something that joins histories, then says how it went. */
-  async #join(done: string, run: (repo: RepoInfo) => PromiseLike<Outcome | null>): Promise<boolean> {
+  async #join(done: string, run: (repo: RepoInfo) => PromiseLike<Outcome | null>, current = 'Already up to date'): Promise<boolean> {
     if (this.joining) return false
     this.joining = true
     const from = this.repo
@@ -452,9 +452,23 @@ class Store {
       this.stash = null
       const first = this.status?.conflicted?.[0]
       if (first) this.select({ path: first.path, group: 'conflicted' })
-    } else if (outcome.state === 'current') this.toast('Already up to date')
+    } else if (outcome.state === 'current') this.toast(current)
     else this.toast(done, { label: 'Undo', run: () => { if (from === this.repo) void this.#undoMove(outcome) } })
     return true
+  }
+
+  /** For things done from elsewhere, such as the menus of commits and branches. */
+  joinWith = (done: string, run: (repo: RepoInfo) => PromiseLike<Outcome | null>, current?: string) => this.#join(done, run, current)
+  change = <T>(run: (repo: RepoInfo) => PromiseLike<T>) => this.#change(run)
+  reloadHistory = () => this.#reloadHistory()
+
+  /** Says that something is done, and offers to undo it with the timeline. */
+  async undoable(text: string, kind: string) {
+    const from = this.repo
+    await Promise.all([this.loadSteps(), this.#reloadHistory()])
+    if (from !== this.repo) return
+    const step = this.steps.list.find((s) => s.kind === kind)
+    this.toast(text, step && { label: 'Undo', run: () => { if (from === this.repo) void this.goBack(step) } })
   }
 
   async #undoMove(outcome: Outcome) {
@@ -552,9 +566,7 @@ class Store {
     const done = await this.#change((repo) => api.Tidy(repo.path, head, groups))
     this.joining = false
     if (!done || from !== this.repo) return
-    await this.loadSteps()
-    const step = this.steps.list.find((s) => s.kind === 'tidy')
-    this.toast('Tidied your commits', step && { label: 'Undo', run: () => { if (from === this.repo) void this.goBack(step) } })
+    await this.undoable('Tidied your commits', 'tidy')
   }
 
   /** Brings back a discard or a deleted stash from the timeline. */
@@ -780,7 +792,23 @@ class Store {
 
   // --- History
 
-  async selectCommit(commit: Commit) {
+  /** Opens a commit in History, which may not have loaded that far back. */
+  async showCommit(hash: string, path?: string) {
+    const repo = this.repo
+    if (!repo) return
+    try {
+      const commit = this.commits.find((c) => c.hash === hash) ?? (await api.CommitInfo(repo.path, hash))
+      if (repo !== this.repo || !commit) return
+      const loading = this.selectCommit(commit, path)
+      this.tab = 'commits'
+      this.view = 'history'
+      await loading
+    } catch {
+      if (repo === this.repo) this.toast('That commit isn’t on this computer yet. Fetch, then try again.', undefined, true)
+    }
+  }
+
+  async selectCommit(commit: Commit, path?: string) {
     const repo = this.repo!
     const id = ++this.#commitId
     this.commit = commit
@@ -788,7 +816,8 @@ class Store {
       const files = (await api.CommitFiles(repo.path, commit.hash)) ?? []
       if (id !== this.#commitId) return
       this.commitFiles = { hash: commit.hash, files }
-      if (files[0]) await this.selectCommitFile(files[0])
+      const first = files.find((f) => f.path === path) ?? files[0]
+      if (first) await this.selectCommitFile(first)
       else this.commitFile = this.commitDiff = null
     } catch (e) {
       if (id === this.#commitId) this.fail(e)
@@ -820,6 +849,24 @@ class Store {
       } else this.fail(e)
     }
     await this.refresh()
+  }
+
+  /** Starts a branch at a commit, and offers to stash if the files are in the way. */
+  async branchFrom(name: string, hash: string, stash = false): Promise<boolean> {
+    const from = this.repo
+    let clash = false
+    const done = await this.#change(async (repo) => {
+      if (stash) await api.StashSave(repo.path, '')
+      await api.BranchFrom(repo.path, name, hash).catch((e) => {
+        if (!message(e).includes('would be overwritten')) throw e
+        clash = true
+      })
+    })
+    if (stash) await this.#loadStashes()
+    if (from !== this.repo) return false
+    if (clash) this.toast(`Your changes clash with files on ${name}.`, { label: 'Stash and switch', run: () => { if (from === this.repo) void this.branchFrom(name, hash, true) } }, true)
+    else if (done) this.toast(`Switched to ${name}${stash ? '. Your changes are in a stash.' : ''}`)
+    return !!done
   }
 
   async #stashAndSwitch(repo: RepoInfo, branch: Branch) {
@@ -933,7 +980,9 @@ class Store {
 
   fail(e: unknown) {
     console.error(e)
-    this.toast(message(e), undefined, true)
+    const [, first, rest] = /would be overwritten by [\w-]+:\n\s*(.+)((?:\n\s+.+)*)/.exec(message(e)) ?? []
+    const more = rest?.split('\n').length - 1
+    this.toast(first ? `This would overwrite your changes to ${first}${more > 0 ? ` and ${more} more` : ''}. Commit or stash them first.` : message(e), undefined, true)
   }
 
   dismiss(id: number) {

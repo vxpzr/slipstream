@@ -1,3 +1,4 @@
+import { builds } from './builds.svelte'
 import { inbox } from './inbox.svelte'
 import { pulls } from './pulls.svelte'
 import { settings } from './settings.svelte'
@@ -15,7 +16,7 @@ export const commands: Command[] = [
   { id: 'palette', group: 'General', label: 'Search commands', standard: 'Mod+K', run: () => store.togglePalette() },
   { id: 'open', group: 'General', label: 'Open a repository', standard: 'Mod+O', run: () => void store.pickRepo() },
   { id: 'clone', group: 'General', label: 'Clone a repository', standard: 'Mod+Shift+O', run: () => (store.cloning = { open: true, busy: false }) },
-  { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true) } },
+  { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true); void builds.refresh() } },
   { id: 'settings', group: 'General', label: 'Settings', standard: 'Mod+Comma', run: show('settings') },
   { id: 'inbox', group: 'Go to', label: 'Inbox', standard: 'Mod+1', run: show('inbox') },
   { id: 'changes', group: 'Go to', label: 'Changes', standard: 'Mod+2', run: show('changes') },
@@ -23,6 +24,7 @@ export const commands: Command[] = [
   { id: 'timeline', group: 'Go to', label: 'Timeline', standard: 'Mod+Shift+H', run: () => { store.view = 'history'; store.tab = 'timeline' } },
   { id: 'tidy', group: 'Go to', label: 'Tidy commits', standard: 'Mod+Shift+E', run: () => { store.view = 'history'; store.tab = 'tidy' } },
   { id: 'pulls', group: 'Go to', label: 'Pull requests', standard: 'Mod+4', run: show('pulls') },
+  { id: 'builds', group: 'Go to', label: 'Builds', standard: 'Mod+5', run: show('builds') },
   { id: 'submit', group: 'Changes and comments', label: 'Commit, or send a comment', standard: 'Mod+Enter', when: onChanges, run: () => void store.commitStaged() },
   { id: 'stage-all', group: 'Changes and comments', label: 'Stage all files', standard: 'Mod+Shift+A', when: onChanges, run: () => void store.setStaged(store.status?.unstaged ?? [], true) },
   { id: 'unstage-all', group: 'Changes and comments', label: 'Unstage all files', standard: 'Mod+Shift+U', when: onChanges, run: () => void store.setStaged(store.status?.staged ?? [], false) },

@@ -1,12 +1,16 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import ContextMenu from './ContextMenu.svelte'
   import Menu from './Menu.svelte'
   import Picker, { type Choice } from './Picker.svelte'
   import Swap from './Swap.svelte'
   import { keys } from './keys.svelte'
   import { pulls } from './pulls.svelte'
-  import { store } from './store.svelte'
+  import { store, type Branch } from './store.svelte'
+  import { work } from './work.svelte'
   import { isMac } from './WindowControls.svelte'
+
+  let more = $state.raw<{ branch: Branch; x: number; y: number } | null>(null)
 
   const repoChoices = $derived<Choice[]>([
     ...store.recents.map((r): Choice => ({ key: r.path, label: r.name, hint: r.path, icon: 'repo', current: r.path === store.repo?.path, run: () => void store.openRepo(r.path) })),
@@ -15,7 +19,7 @@
   ])
   const branchChoices = $derived([...store.branches.filter((b) => !b.taken).map((b): Choice => ({
     key: `${b.remote}-${b.name}`, label: b.name, hint: b.remote ? 'remote' : undefined, icon: 'branch', current: b.current,
-    run: () => { if (!b.current) void store.switchBranch(b) },
+    run: () => { if (!b.current) void store.switchBranch(b) }, more: (at) => (more = { branch: b, ...at }),
   })),
     ...(store.canJoin ? [{ key: 'join', label: `Merge or rebase ${store.status!.branch}…`, icon: 'pulls', run: () => (store.combining = 'merge') } satisfies Choice] : [])])
   const branch = $derived(store.status?.branch || (store.status?.head ? (store.status.rebasing || `Detached at ${store.status.head.slice(0, 7)}`) : '…'))
@@ -41,7 +45,12 @@
     {#snippet children(close)}<Picker choices={repoChoices} placeholder="Find a repository" onpick={close} />{/snippet}
   </Menu>
   <Menu icon="branch" title="Branch" label={branch}>
-    {#snippet children(close)}<Picker choices={branchChoices} placeholder="Find or create a branch" extra={create} onpick={close} />{/snippet}
+    {#snippet children(close)}<Picker choices={branchChoices} placeholder="Find or create a branch" extra={create} onpick={close} />
+      {#if more}
+        {#key more}<ContextMenu x={more.x} y={more.y} label={more.branch.name} onclose={() => (more = null)}
+          items={work.branchMenu(more.branch).map((i) => ({ ...i, run: () => { close(); i.run() } }))} />{/key}
+      {/if}
+    {/snippet}
   </Menu>
   <button class="palette muted" onclick={() => store.togglePalette()}>Search commands{#if keys.label('palette')}<kbd>{keys.label('palette')}</kbd>{/if}</button>
   <button class={['btn', 'sync', { primary: sync.enabled && sync.label !== 'Fetch', busy: store.syncing }]}
