@@ -71,10 +71,13 @@ jobs:
           path: pictures
           if-no-files-found: ignore
 
+      - name: Give the installer the name people download
+        run: mv bin/slipstream-amd64-installer.exe bin/Slipstream-Setup.exe
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-installer
-          path: bin/slipstream-amd64-installer.exe
+          path: bin/Slipstream-Setup.exe
+          archive: false # so it downloads ready to run, not in a zip
           if-no-files-found: error
 
   release:
@@ -86,11 +89,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-installer
+          name: Slipstream-Setup.exe
       - name: Prepare the release as a draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mv slipstream-amd64-installer.exe Slipstream-Setup.exe
           gh release create "$GITHUB_REF_NAME" Slipstream-Setup.exe --draft --verify-tag --title "Slipstream ${GITHUB_REF_NAME#v}" --generate-notes

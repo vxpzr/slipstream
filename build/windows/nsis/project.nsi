@@ -100,8 +100,16 @@ FunctionEnd
 Function un.onInit
     ${IfNot} ${Silent}
         InitPluginsDir
+        ; The app has already asked when it starts this with /NOW.
+        StrCpy $2 "ask"
+        ${GetParameters} $0
+        ClearErrors
+        ${GetOptions} $0 "/NOW" $1
+        ${IfNot} ${Errors}
+            StrCpy $2 "now"
+        ${EndIf}
         CopyFiles /SILENT "$INSTDIR\${PRODUCT_EXECUTABLE}" "$PLUGINSDIR"
-        !insertmacro openWindow 'remove "$INSTDIR\uninstall.exe" "$INSTDIR"'
+        !insertmacro openWindow 'remove "$INSTDIR\uninstall.exe" "$INSTDIR" "${INFO_PRODUCTVERSION}" $2'
     ${EndIf}
 FunctionEnd
 
@@ -140,7 +148,14 @@ Section "uninstall"
     Delete "$INSTDIR\THIRD-PARTY-NOTICES.txt"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
-    RMDir /r "$APPDATA\${PRODUCT_EXECUTABLE}" ; the browser part's cache. Settings are kept.
+    ; The browser part's cache, which it can hold on to for a moment. Settings are kept.
+    ${ForEach} $1 1 20 + 1
+        RMDir /r "$APPDATA\${PRODUCT_EXECUTABLE}"
+        ${IfNot} ${FileExists} "$APPDATA\${PRODUCT_EXECUTABLE}\*.*"
+            ${ExitFor}
+        ${EndIf}
+        Sleep 250
+    ${Next}
 
     !insertmacro wails.deleteUninstaller
     SetOutPath $TEMP ; Windows won't remove a folder that is in use

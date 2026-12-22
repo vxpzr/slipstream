@@ -4,6 +4,7 @@
   import Combine from './lib/Combine.svelte'
   import OperationBar from './lib/OperationBar.svelte'
   import Fork from './lib/Fork.svelte'
+  import Icon from './lib/Icon.svelte'
   import MergeDialog from './lib/MergeDialog.svelte'
   import NewPull from './lib/NewPull.svelte'
   import Palette from './lib/Palette.svelte'
@@ -38,7 +39,7 @@
     if (!command || (command.when && !command.when())) return
     if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.cloning.open) return
     if (store.palette && command.id !== 'palette') return
-    if (!store.repo && command.id !== 'open' && command.id !== 'clone') return
+    if (!store.repo && !['open', 'clone', 'settings'].includes(command.id)) return
     e.preventDefault()
     if (!e.repeat) command.run()
   }
@@ -71,12 +72,24 @@
         </div>
       {:else}
         <div class="handle"></div>
-        <div class="empty">
-          <strong>Open a repository to get started</strong>
-          Choose any folder on this computer that uses Git.
-          <button class="btn primary first" onclick={() => store.pickRepo()}>Open repository</button>
-          <button class="btn second" onclick={() => (store.cloning = { open: true, busy: false })}>Clone from GitHub</button>
-        </div>
+        <Swap value={store.view === 'settings'} id={String} y={8}>
+          {#snippet children(settings)}
+            {#if settings}
+              <div class="alone">
+                <button class="corner back" onclick={() => (store.view = 'changes')}><span><Icon name="chevron" /></span>Back</button>
+                <div class="rest"><Settings /></div>
+              </div>
+            {:else}
+              <div class="empty">
+                <strong>Open a repository to get started</strong>
+                Choose any folder on this computer that uses Git.
+                <button class="btn primary first" onclick={() => store.pickRepo()}>Open repository</button>
+                <button class="btn second" onclick={() => (store.cloning = { open: true, busy: false })}>Clone from GitHub</button>
+              </div>
+              <button class="corner gear" aria-label="Settings" title="Settings" onclick={() => (store.view = 'settings')}><Icon name="settings" /></button>
+            {/if}
+          {/snippet}
+        </Swap>
       {/if}
     {/snippet}
   </Swap>
@@ -97,6 +110,13 @@
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   main { flex: 1; min-height: 0; }
   .handle { position: absolute; inset: 0 0 auto; height: 52px; --wails-draggable: drag; }
+  .alone { height: 100%; display: flex; flex-direction: column; }
+  .rest { flex: 1; min-height: 0; border-top: 1px solid var(--line); }
+  .corner { height: 36px; display: flex; align-items: center; gap: 6px; border-radius: 8px; color: var(--muted); transition: background var(--quick), color var(--quick); --wails-draggable: no-drag; }
+  .corner:hover { background: color-mix(in srgb, var(--text), transparent 93%); color: var(--text); }
+  .gear { position: absolute; left: 12px; bottom: 12px; width: 36px; justify-content: center; }
+  .back { flex: none; align-self: flex-start; position: relative; z-index: 1; margin: 8px; padding: 0 12px 0 8px; }
+  .back span { transform: rotate(90deg); }
   .second { margin-top: 4px; }
   .first { margin-top: 14px; }
 </style>

@@ -84,4 +84,23 @@ for ($i = 0; $i -lt 40 -and (Get-Process slipstream -ErrorAction SilentlyContinu
 Start-Sleep 6
 Confirm-That 'leaves nothing behind' (-not ((Test-Path $dir) -or (Test-Path $key) -or (Test-Path $link) -or (Test-Path $desktop)))
 Confirm-That 'clears up its temporary files' (-not (Get-ChildItem $env:TEMP -Recurse -Filter 'slipstream.exe' -ErrorAction SilentlyContinue))
+# And once more from the app's own settings, after it has asked.
+Confirm-That 'installs again' ((Install) -eq 0)
+$app = Start-Process $exe -PassThru
+$null = Read-Window 'Slipstream' 'Clone from GitHub'
+Push-Button 'Slipstream' 'Settings'
+$null = Read-Window 'Slipstream' 'Keyboard'
+Push-Button 'Slipstream' 'About'
+$null = Read-Window 'Slipstream' 'Removes Slipstream'
+Push-Button 'Slipstream' 'Uninstall'
+Confirm-That 'asks before uninstalling' ((Read-Window 'Slipstream' 'will close') -match 'Uninstall Slipstream\?')
+Start-Sleep 1
+Save-Picture (Join-Path $Pictures 'settings.png')
+Push-Button 'Slipstream' 'Uninstall'
+Confirm-That 'removes it without asking again' ((Read-Window 'Uninstall Slipstream' 'is removed') -match 'is removed')
+Confirm-That 'closes the app' $app.HasExited
+Push-Button 'Uninstall Slipstream' 'Close'
+Start-Sleep 6
+Confirm-That 'leaves nothing behind' (-not ((Test-Path $dir) -or (Test-Path $key) -or (Test-Path $link)))
+Confirm-That 'clears the browser cache' (-not (Test-Path (Join-Path $env:APPDATA 'slipstream.exe')))
 Write-Host 'The installer works.'

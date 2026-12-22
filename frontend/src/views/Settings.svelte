@@ -1,12 +1,13 @@
 <script lang="ts" module>
   // Kept while the app is open, so coming back lands in the same place.
-  let section = $state<'appearance' | 'general' | 'keyboard' | 'account'>('appearance')
+  let section = $state<'appearance' | 'general' | 'keyboard' | 'account' | 'about'>('appearance')
 </script>
 
 <script lang="ts">
-  import { PullService } from '../../bindings/github.com/vxpzr/slipstream'
+  import { AboutService, PullService } from '../../bindings/github.com/vxpzr/slipstream'
   import type { Diff } from '../lib/store.svelte'
   import Avatar from '../lib/Avatar.svelte'
+  import Dialog from '../lib/Dialog.svelte'
   import DiffView from '../lib/DiffView.svelte'
   import Swap from '../lib/Swap.svelte'
   import Tabs from '../lib/Tabs.svelte'
@@ -18,6 +19,7 @@
   const sections = [
     { key: 'appearance', label: 'Appearance' }, { key: 'general', label: 'Git and GitHub' },
     { key: 'keyboard', label: 'Keyboard' }, { key: 'account', label: 'Account' },
+    { key: 'about', label: 'About' },
   ] as const
   const groups = [...new Set(commands.map((c) => c.group))]
   const fixed = [
@@ -25,6 +27,10 @@
   ]
   const v = $derived(settings.values)
   let issue = $state({ id: '', text: '' })
+  let about = $state({ version: '', installed: false })
+  let removing = $state(false)
+  let leaving = $state(false)
+  void AboutService.Get().then((a) => (about = a)).catch(() => {})
 
   const sample = {
     lines: [
@@ -52,6 +58,14 @@
     if (text) return
     keys.set(id, pressed)
     keys.recording = null
+  }
+
+  async function uninstall() {
+    leaving = true
+    await AboutService.Uninstall().catch((e) => {
+      store.fail(e)
+      removing = leaving = false
+    })
   }
 
   function listen(id: string) {
@@ -141,6 +155,17 @@
             {/each}
             <h2>Always the same</h2>
             {#each fixed as [name, press]}<div class="key"><span class="name">{name}</span><span class="muted">{press}</span></div>{/each}
+          {:else if s === 'about'}
+            <div class="row">
+              <div><strong>Slipstream {about.version}</strong><p>Free and open source, under the MIT licence.</p></div>
+              <button class="btn" onclick={() => PullService.OpenLink('https://github.com/vxpzr/slipstream').catch((e) => store.fail(e))}>View on GitHub</button>
+            </div>
+            {#if about.installed}
+              <div class="row">
+                <div><strong>Uninstall</strong><p>Removes Slipstream from this computer. Your repositories and settings stay.</p></div>
+                <button class="btn" onclick={() => (removing = true)}>Uninstall</button>
+              </div>
+            {/if}
           {:else if store.account}
             <div class="row">
               <div class="who"><Avatar login={store.account.login} src={store.account.avatar} size={36} />
@@ -162,6 +187,16 @@
     </Swap>
   </div>
 </div>
+
+{#if removing}
+  <Dialog title="Uninstall Slipstream?" width={440} onclose={() => (removing = false)}>
+    <p class="ask">Slipstream will close and be removed from this computer. Your repositories and settings stay.</p>
+    <div class="buttons">
+      <button class="btn" onclick={() => (removing = false)}>Cancel</button>
+      <button class="btn danger" disabled={leaving} onclick={uninstall}>{leaving ? 'Closing Slipstream' : 'Uninstall'}</button>
+    </div>
+  </Dialog>
+{/if}
 
 <style>
   .view { height: 100%; display: flex; }
@@ -195,5 +230,9 @@
   .chord:hover { background: var(--line); }
   .none { color: var(--muted); }
   .live { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .ask { margin: 10px 0 0; line-height: 1.5; }
+  .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .danger { background: #b5473d; color: #fff; box-shadow: none; font-weight: 600; }
+  .danger:hover:not(:disabled) { background: #c4544a; }
   .who { display: flex; align-items: center; gap: 12px; }
 </style>

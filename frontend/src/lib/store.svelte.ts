@@ -126,6 +126,7 @@ class Store {
     this.#refreshId++
     this.#commitId++
     this.#commitDiffId++
+    if (!this.repo) this.view = 'changes' // settings can be open before any repository is
     this.repo = repo
     this.status = status
     this.branches = branches ?? []

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -26,10 +27,11 @@ type SetupInfo struct {
 	Mode    string `json:"mode"` // install, update or remove
 	Folder  string `json:"folder"`
 	Version string `json:"version"`
+	Now     bool   `json:"now"` // the user already said yes, so start at once
 }
 
 // newSetup takes what follows --setup: install or remove, the program that does the
-// work, the folder, and the version.
+// work, the folder, the version, and "now" to skip the first screen.
 func newSetup(args []string) (*SetupService, error) {
 	if len(args) < 3 || (args[0] != "install" && args[0] != "remove") {
 		return nil, errors.New("--setup is only for the installer")
@@ -39,6 +41,7 @@ func newSetup(args []string) (*SetupService, error) {
 	if len(args) > 3 {
 		s.info.Version = args[3]
 	}
+	s.info.Now = len(args) > 4 && args[4] == "now"
 	if !s.remove && exists(filepath.Join(s.info.Folder, appFile)) {
 		s.info.Mode = "update"
 	}
@@ -131,6 +134,9 @@ func (s *SetupService) install(folder string, shortcut bool) error {
 }
 
 func (s *SetupService) uninstall() error {
+	if s.info.Now {
+		waitUntilClosed(filepath.Join(s.info.Folder, appFile))
+	}
 	// A program can't delete its own file, so a copy of the uninstaller does the work.
 	dir, err := os.MkdirTemp("", "slipstream-remove-")
 	if err != nil {
@@ -152,6 +158,22 @@ func (s *SetupService) uninstall() error {
 		return errors.New("the uninstaller finished but the app is still there")
 	}
 	return nil
+}
+
+// waitUntilClosed gives the app a few seconds to finish closing. Windows won't open a
+// running program's file for writing.
+func waitUntilClosed(file string) {
+	for range 40 {
+		f, err := os.OpenFile(file, os.O_RDWR, 0)
+		if err == nil {
+			f.Close()
+			return
+		}
+		if os.IsNotExist(err) {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 }
 
 // Open starts the app that was just installed.

@@ -43,10 +43,15 @@
   }
 
   onMount(async () => {
-    info = await SetupService.Info()
-    folder = info.folder
+    const found = await SetupService.Info()
+    folder = found.folder
+    if (found.now) step = 'working'
+    info = found
     await wait(180)
-    void draw(1, 800)
+    if (!found.now) return void draw(1, 800)
+    await draw(1, 600)
+    await wait(250)
+    await run()
   })
 
   async function run() {
