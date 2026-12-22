@@ -159,6 +159,7 @@ func (s *SetupService) uninstall() error {
 	if exists(filepath.Join(s.info.Folder, appFile)) {
 		return errors.New("the uninstaller finished but the app is still there")
 	}
+	forgetApps(s.info.Folder)
 	return nil
 }
 

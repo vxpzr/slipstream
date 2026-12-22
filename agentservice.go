@@ -47,10 +47,14 @@ type AgentService struct {
 	activity []AgentEvent    // newest first
 
 	changing sync.Mutex // changes are made one at a time
+
+	linkingApps sync.Mutex // held while other apps' settings are changed
+	adding      sync.Mutex
+	declined    map[string]time.Time // folders the user said no to
 }
 
 func NewAgentService(repos *RepoService, pulls *PullService, settings *SettingsService) *AgentService {
-	s := &AgentService{repos: repos, pulls: pulls, settings: settings, trusted: map[string]bool{}}
+	s := &AgentService{repos: repos, pulls: pulls, settings: settings, trusted: map[string]bool{}, declined: map[string]time.Time{}}
 	settings.changed = s.apply
 	return s
 }
@@ -103,6 +107,9 @@ type answer struct{ allow, always bool }
 func (s *AgentService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	go func() {
 		s.apply()
+		if s.may() != "off" {
+			s.repairApps(ctx)
+		}
 		tick := time.NewTicker(5 * time.Second)
 		defer tick.Stop()
 		for {
@@ -131,6 +138,9 @@ func (s *AgentService) may() string { return s.settings.Get().Agents }
 
 // apply follows a change in the settings.
 func (s *AgentService) apply() {
+	if s.may() == "off" {
+		setSwitch(false)
+	}
 	if s.may() != "ask" {
 		s.mu.Lock()
 		clear(s.trusted)
@@ -160,6 +170,7 @@ func (s *AgentService) connect() {
 			problem = "AI apps can't connect. Restarting Slipstream may help."
 		} else {
 			s.link = link
+			setSwitch(true)
 		}
 	case !on:
 		return
@@ -305,7 +316,7 @@ func (s *AgentService) handle(ctx context.Context, r agent.Request) (text string
 	}
 	job := &agentJob{s: s, client: r.Client, args: args}
 	if r.Tool != "list_repositories" {
-		if job.repo, job.name, err = s.find(ctx, args.Repository); err != nil {
+		if job.repo, job.name, err = s.find(ctx, r.Client, args.Repository); err != nil {
 			return "", err
 		}
 	}
@@ -348,29 +359,39 @@ func samePath(a, b string) bool {
 	return strings.EqualFold(a, b)
 }
 
-// find looks for a repository among those in Slipstream's list. Others are out of reach.
-func (s *AgentService) find(ctx context.Context, want string) (*git.Repo, string, error) {
+// find looks for a repository among those in Slipstream's list. For others the user is asked.
+func (s *AgentService) find(ctx context.Context, client, want string) (*git.Repo, string, error) {
 	want = strings.TrimSpace(want)
-	var found []RepoInfo
-	folder := filepath.ToSlash(filepath.Clean(want))
-	for _, r := range s.repos.Recents() {
-		root := filepath.ToSlash(filepath.Clean(r.Path))
-		if samePath(root, folder) || len(folder) > len(root) && folder[len(root)] == '/' && samePath(folder[:len(root)], root) {
-			found = []RepoInfo{r}
-			break
-		}
-		if strings.EqualFold(r.Name, want) {
-			found = append(found, r)
+	found := s.search(want)
+	if len(found) == 0 && s.may() == "ask" {
+		if repo, err := s.outside(ctx, client, want); err == nil {
+			found = []RepoInfo{*repo}
+		} else if !errors.Is(err, errNotListed) {
+			return nil, "", err
 		}
 	}
 	if len(found) == 0 {
-		return nil, "", fmt.Errorf("%q isn't in Slipstream's list. Call list_repositories to see what is, or ask the user to open it in Slipstream.", want)
+		return nil, "", fmt.Errorf("%q isn't in Slipstream's list. Call list_repositories to see what is, or give the full path of the repository's folder.", want)
 	}
 	if len(found) > 1 {
 		return nil, "", fmt.Errorf("There is more than one repository called %q. Give its folder instead.", want)
 	}
 	repo, err := s.repos.load(ctx, found[0].Path)
 	return repo, found[0].Name, err
+}
+
+func (s *AgentService) search(want string) (found []RepoInfo) {
+	folder := filepath.ToSlash(filepath.Clean(want))
+	for _, r := range s.repos.Recents() {
+		root := filepath.ToSlash(filepath.Clean(r.Path))
+		if samePath(root, folder) || len(folder) > len(root) && folder[len(root)] == '/' && samePath(folder[:len(root)], root) {
+			return []RepoInfo{r}
+		}
+		if strings.EqualFold(r.Name, want) {
+			found = append(found, r)
+		}
+	}
+	return found
 }
 
 type agentArgs struct {
@@ -423,7 +444,6 @@ type AgentSetup struct {
 	Command string `json:"command"` // adds Slipstream to Claude Code
 	Shell   string `json:"shell"`
 	Config  string `json:"config"` // for apps that are set up with a file
-	Claude  bool   `json:"claude"` // whether Claude Code is on this computer
 	Problem string `json:"problem"`
 }
 
@@ -444,7 +464,7 @@ func (s *AgentService) Setup() AgentSetup {
 	return AgentSetup{
 		// PowerShell can swallow a bare --, so it is in quotes.
 		Command: "claude mcp add --scope user slipstream '--' " + quoted + " --mcp",
-		Shell:   shellName(runtime.GOOS), Config: string(config), Claude: claudeCode() != "",
+		Shell:   shellName(runtime.GOOS), Config: string(config),
 	}
 }
 
@@ -465,33 +485,6 @@ func claudeCode() string {
 	return ""
 }
 
-// ConnectClaude adds Slipstream to Claude Code for this user.
-func (s *AgentService) ConnectClaude(ctx context.Context) error {
-	if setup := s.Setup(); setup.Problem != "" {
-		return errors.New(setup.Problem)
-	}
-	claude := claudeCode()
-	if claude == "" {
-		return errors.New("Claude Code isn't on this computer.")
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	add := func() error {
-		return runFix(ctx, claude, "mcp", "add", "--scope", "user", "slipstream", "--", self, "--mcp")
-	}
-	if err = add(); err != nil && strings.Contains(err.Error(), "already exists") {
-		// From before, perhaps with Slipstream in another folder.
-		if err = runFix(ctx, claude, "mcp", "remove", "--scope", "user", "slipstream"); err == nil {
-			err = add()
-		}
-	}
-	return err
-}
-
 // runConnector is what an AI app starts. It has no window, and only passes things on.
 func runConnector() {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -506,8 +499,9 @@ func runConnector() {
 			}
 		}()
 	}
+	slipstream := &opener{open: openSlipstream}
 	err := agent.Serve(ctx, os.Stdin, os.Stdout, appVersion(), func(ctx context.Context, r agent.Request) (string, error) {
-		return agent.Call(ctx, agentSocket(), r)
+		return slipstream.call(ctx, r)
 	})
 	if err != nil {
 		log.Fatal(err)

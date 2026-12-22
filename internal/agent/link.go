@@ -51,6 +51,16 @@ func Call(ctx context.Context, path string, r Request) (string, error) {
 	return answer.Text, nil
 }
 
+// Open is whether a Slipstream answers.
+func Open(path string) bool {
+	conn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
 // ErrTaken is when another open Slipstream already answers AI apps.
 var ErrTaken = errors.New("another Slipstream window is already connected to AI apps")
 
@@ -59,8 +69,7 @@ func Listen(path string, handle func(context.Context, Request) (string, error)) 
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	if conn, err := net.DialTimeout("unix", path, time.Second); err == nil {
-		conn.Close()
+	if Open(path) {
 		return nil, ErrTaken
 	}
 	os.Remove(path) // left behind by a crash, because nothing answers there

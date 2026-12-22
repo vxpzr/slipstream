@@ -225,6 +225,10 @@ class Store {
     this.recents = (await api.Recents()) ?? []
   }
 
+  async reloadRecents() {
+    this.recents = (await api.Recents()) ?? []
+  }
+
   // --- Refreshing
 
   async refresh() {

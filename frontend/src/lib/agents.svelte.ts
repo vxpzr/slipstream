@@ -19,6 +19,7 @@ class Agents {
   start() {
     const stops = [
       Events.On('agent', () => void this.load()),
+      Events.On('agent-repos', () => void store.reloadRecents()),
       Events.On('agent-done', (e: { data: AgentDone }) => void this.#done(e.data)),
     ]
     void this.load()
