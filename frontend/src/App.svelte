@@ -117,7 +117,7 @@
   .corner { height: 36px; display: flex; align-items: center; gap: 6px; border-radius: 8px; color: var(--muted); transition: background var(--quick), color var(--quick); --wails-draggable: no-drag; }
   .corner:hover { background: color-mix(in srgb, var(--text), transparent 93%); color: var(--text); }
   .gear { position: absolute; left: 12px; bottom: 12px; width: 36px; justify-content: center; }
-  .update { position: absolute; left: 56px; bottom: 7px; width: 200px; --wails-draggable: no-drag; }
+  .update { position: absolute; left: 56px; bottom: 3px; width: 200px; --wails-draggable: no-drag; }
   .back { flex: none; align-self: flex-start; position: relative; z-index: 1; margin: 8px; padding: 0 12px 0 8px; }
   .back.mac { margin-left: 84px; } /* clear of the traffic lights */
   .back span { transform: rotate(90deg); }

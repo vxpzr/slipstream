@@ -11,6 +11,23 @@ work=$(mktemp -d)
 ok() { echo "ok: $1"; }
 fail() { echo "FAILED: $1"; cat "$work/log" 2> /dev/null || true; screencapture -x "$pictures/mac-failed.png" || true; exit 1; }
 dock_icons() { osascript -e 'tell application "System Events" to tell process "Dock" to count (UI elements of list 1 whose name is "Slipstream")' 2>&1 || true; }
+press() { # a button in the app's window, by its name
+  osascript - "$1" << 'END' 2> /dev/null
+on run {wanted}
+  tell application "System Events" to tell process "Slipstream"
+    repeat with part in (entire contents of window 1)
+      try
+        if role of part is "AXButton" and (description of part is wanted or name of part is wanted or title of part is wanted) then
+          click part
+          return
+        end if
+      end try
+    end repeat
+  end tell
+  error "There is no such button"
+end run
+END
+}
 wait_for() { for _ in $(seq 60); do if eval "$1"; then return 0; fi; sleep 0.5; done; return 1; }
 
 [ ! -e "$app" ] || { echo "Slipstream is already installed here. Run this on another Mac."; exit 1; }
@@ -71,7 +88,12 @@ wait_for 'pgrep -x slipstream > /dev/null' || fail 'the older copy opens'
 old=$(pgrep -x slipstream)
 wait_for 'cmp -s "$work/current" "$program"' || fail 'it puts the new version in place'
 codesign --verify --deep --strict "$app" || fail 'the new signature is whole'
-ok 'updates itself while it is open'
+ok 'puts the update in place while it is open'
+sleep 4
+kill -0 "$old" 2> /dev/null || fail 'it waits to be told before it restarts'
+screencapture -x "$pictures/mac-update-ready.png" || true
+wait_for 'press "Restart to update"' || fail 'it has a button to restart'
+ok 'waits for the button before it restarts'
 wait_for '! kill -0 $old 2> /dev/null && [ "$(pgrep -x slipstream | wc -l)" -eq 1 ]' || fail 'it restarts into the new version'
 ps -o command= -p "$(pgrep -x slipstream)" | grep -q "^$program --restarted" || fail 'the new copy runs from Applications'
 ok 'closes the older copy and opens the new one'

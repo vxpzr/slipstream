@@ -89,7 +89,7 @@ for ($i = 0; $i -lt 40 -and (Get-Process slipstream -ErrorAction SilentlyContinu
 Start-Sleep 6
 Confirm-That 'leaves nothing behind' (-not ((Test-Path $dir) -or (Test-Path $key) -or (Test-Path $link) -or (Test-Path $desktop)))
 Confirm-That 'clears up its temporary files' (-not (Get-ChildItem $env:TEMP -Recurse -Filter 'slipstream.exe' -ErrorAction SilentlyContinue))
-# An older copy finds this version, puts it in place while it runs, and restarts.
+# An older copy finds this version, puts it in place while it runs, and restarts when told to.
 Confirm-That 'installs again' ((Install) -eq 0)
 $current = (Get-FileHash $exe).Hash
 Copy-Item $Older $exe
@@ -97,7 +97,12 @@ Copy-Item $Older $exe
 $server = Start-Process node "`"$(Join-Path $PSScriptRoot '../pretend-release.mjs')`" `"$Installer`"" -PassThru -WindowStyle Hidden
 Start-Sleep 1
 $old = Start-Process $exe -PassThru
-Confirm-That 'updates itself and restarts' ((Read-Window 'Slipstream' 'Updated to version') -match 'Updated to version')
+Confirm-That 'gets the update ready' ((Read-Window 'Slipstream' 'Restart to update') -match 'Restart to update')
+Start-Sleep 4
+Confirm-That 'waits to be told before it restarts' (-not $old.HasExited)
+Save-Picture (Join-Path $Pictures 'update-ready.png')
+Push-Button 'Slipstream' 'Restart to update'
+Confirm-That 'restarts into the new version' ((Read-Window 'Slipstream' 'Updated to version') -match 'Updated to version')
 Save-Picture (Join-Path $Pictures 'updated.png')
 Confirm-That 'closes the older copy' $old.HasExited
 Confirm-That 'has the new version in place' ((Get-FileHash $exe).Hash -eq $current)

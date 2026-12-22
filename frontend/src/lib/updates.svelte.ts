@@ -32,20 +32,18 @@ class Updates {
       default: return 'New versions come from GitHub.'
     }
   })
-  #touched = false
-
   /** Runs once, as the app opens. */
   async start() {
-    const touch = () => (this.#touched = true)
-    for (const event of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(event, touch, { capture: true, once: true })
-
     const back = await api.Resumed().catch(() => null)
-    if (back) {
-      this.#resume(back.page)
-      const { version } = await AboutService.Get()
+    if (back) this.#resume(back.page)
+    const version = await AboutService.Get().then((about) => about.version, () => '')
+    const last = localStorage.getItem('version')
+    if (version) localStorage.setItem('version', version)
+    // An update is also finished by closing the app and opening it later.
+    if (version && (back || (last && last !== version))) {
       store.toast(`Updated to version ${version}`, { label: "What's new", run: () => this.notes(version) })
-      return // it has only just updated
     }
+    if (back) return // it has only just updated
     if (settings.values.autoUpdate) void this.#quietly()
   }
 
@@ -62,6 +60,7 @@ class Updates {
     }
   }
 
+  /** Gets a new version ready. Only the person using the app restarts it. */
   async #quietly() {
     await this.check()
     if (this.state.step === 'problem') {
@@ -69,12 +68,6 @@ class Updates {
       this.state = { step: '', version: '', percent: 0 }
       if (version) store.toast(`Version ${version} couldn't be installed. Slipstream will try again next time it opens.`)
     }
-    // Nobody has started using it yet, so finish now. Otherwise the button waits.
-    if (this.state.step !== 'ready' || this.#touched || !this.canRestart) return
-    this.restarting = true // say so for a moment, so the window doesn't just vanish
-    await new Promise((done) => setTimeout(done, 1200))
-    this.restarting = false
-    if (!this.#touched) await this.restart()
   }
 
   async check() {

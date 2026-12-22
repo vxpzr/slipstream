@@ -18,7 +18,7 @@ import (
 )
 
 // UpdateService keeps an installed copy up to date. The new version is put in place
-// while the app runs, and the next start, or a quick restart, uses it.
+// while the app runs. It is used from the next start, or when someone clicks to restart.
 type UpdateService struct {
 	app     *application.App
 	window  *application.WebviewWindow
