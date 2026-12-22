@@ -111,7 +111,9 @@ Confirm-That 'leaves only its own files after updating' (((Get-ChildItem $dir -N
 Stop-Process -Id $server.Id
 $app = Get-Process slipstream | Where-Object Path -eq $exe
 
-# And once more from the app's own settings, after it has asked.
+# And once more from the app's own settings, after it has asked. The changelog is still open.
+Push-Button 'Slipstream' 'Back'
+$null = Read-Window 'Slipstream' 'Clone from GitHub'
 Push-Button 'Slipstream' 'Settings'
 $null = Read-Window 'Slipstream' 'Keyboard'
 Push-Button 'Slipstream' 'About'

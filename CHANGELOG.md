@@ -35,6 +35,7 @@ What changed in each version of Slipstream, newest first.
 
 - The window can be moved by its top edge while a dialog is open and on the start screen.
 - A pull request that can't be loaded now says why, instead of showing an empty page.
+- Commits on a Mac no longer get a made-up name or email address. Slipstream asks for yours.
 
 ## 0.1.1 - 2026-12-22
 

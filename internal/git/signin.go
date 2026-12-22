@@ -23,24 +23,33 @@ var (
 // and would then go on offering it after it has expired.
 const signInHelper = `!f() { if [ "$1" = get ]; then echo username=x-access-token; echo "password=$SLIPSTREAM_TOKEN"; fi; }; f`
 
-// signIn is what to add to Git's environment so that it can use the sign-in. The token
+// signIn is what to add to Git's environment, so that it can use the sign-in too. The token
 // goes there and not on the command line, which other users of the computer can see.
 func signIn(ctx context.Context, command string) []string {
 	if !lendSignIn || GitHubToken == nil || !slices.Contains([]string{"clone", "fetch", "pull", "push"}, command) {
-		return nil
+		return settings(onlyKnown)
 	}
 	token := GitHubToken(ctx)
 	if token == "" || strings.ContainsAny(token, "\r\n") {
-		return nil
+		return settings(onlyKnown)
 	}
-	n, _ := strconv.Atoi(os.Getenv("GIT_CONFIG_COUNT")) // the user may have some of their own
 	key := "credential." + signInHost + ".helper"
-	return []string{
-		"SLIPSTREAM_TOKEN=" + token,
-		"GIT_CONFIG_COUNT=" + strconv.Itoa(n+2),
-		"GIT_CONFIG_KEY_" + strconv.Itoa(n) + "=" + key, "GIT_CONFIG_VALUE_" + strconv.Itoa(n) + "=",
-		"GIT_CONFIG_KEY_" + strconv.Itoa(n+1) + "=" + key, "GIT_CONFIG_VALUE_" + strconv.Itoa(n+1) + "=" + signInHelper,
+	return append(settings(onlyKnown, [2]string{key, ""}, [2]string{key, signInHelper}), "SLIPSTREAM_TOKEN="+token)
+}
+
+// onlyKnown stops Git from making up a name and address when it has none, as it does on a
+// Mac: commits would be by someone@macbook.local. It says so instead, and Slipstream asks.
+var onlyKnown = [2]string{"user.useConfigOnly", "true"}
+
+// settings adds to Git's own through its environment.
+func settings(list ...[2]string) (env []string) {
+	n, _ := strconv.Atoi(os.Getenv("GIT_CONFIG_COUNT")) // the user may have some of their own
+	for _, s := range list {
+		i := strconv.Itoa(n)
+		env = append(env, "GIT_CONFIG_KEY_"+i+"="+s[0], "GIT_CONFIG_VALUE_"+i+"="+s[1])
+		n++
 	}
+	return append(env, "GIT_CONFIG_COUNT="+strconv.Itoa(n))
 }
 
 // explain puts the errors people meet when signing in into words that help.

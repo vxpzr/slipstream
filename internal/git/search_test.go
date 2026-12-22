@@ -127,6 +127,7 @@ func TestInit(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(root, "config"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("EMAIL", "made@up.local") // Git would use this, as it uses a Mac's own name
 	dir := filepath.Join(root, "shop")
 	// Without a name to commit under, the files are left ready.
 	must(t, Init(ctx, dir, true, "Go"))
@@ -134,6 +135,9 @@ func TestInit(t *testing.T) {
 	must(t, err)
 	if s := status(t, r); s.Branch != "main" || s.Head != "" || len(s.Staged) != 2 {
 		t.Errorf("%+v", s)
+	}
+	if _, err := r.Commit(ctx, "Mine", ""); err == nil || !strings.Contains(err.Error(), "Please tell me who you are") {
+		t.Errorf("committed as someone made up: %v", err)
 	}
 	must(t, os.WriteFile(filepath.Join(root, "config"), []byte("[user]\nname = T\nemail = t@example.com\n[init]\ndefaultBranch = trunk\n[commit]\ngpgsign = false\n"), 0o644))
 	next := filepath.Join(root, "next")
