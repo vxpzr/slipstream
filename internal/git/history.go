@@ -113,3 +113,8 @@ func (r *Repo) CommitDiff(ctx context.Context, hash string, file File) (*Diff, e
 	}
 	return parseDiff(res), nil
 }
+
+// Unpushed lists the current branch's commits that its upstream doesn't have, newest first.
+func (r *Repo) Unpushed(ctx context.Context, limit int) ([]Commit, error) {
+	return r.log(ctx, 0, limit, "@{upstream}..HEAD")
+}

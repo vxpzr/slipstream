@@ -43,6 +43,7 @@ type Step struct {
 	Kind    string `json:"kind"` // commit, uncommit, tidy, merge, rebase, pull, switch, branch, back, discard, stash or other
 	Title   string `json:"title"`
 	Outside bool   `json:"outside"` // done with another program
+	By      string `json:"by"`      // the AI app that asked for it, if one did
 	From    Place  `json:"from"`
 	To      Place  `json:"to"`
 	Moves   []Move `json:"moves"`
@@ -124,6 +125,13 @@ func (r *Repo) state(ctx context.Context) (*state, error) {
 	return s, nil
 }
 
+type byKey struct{}
+
+// By marks what is done with a context as asked for by an AI app, for the timeline.
+func By(ctx context.Context, app string) context.Context {
+	return context.WithValue(ctx, byKey{}, app)
+}
+
 func newStep(kind, title string) Step {
 	now := time.Now().UTC()
 	return Step{ID: now.Format(discardID), Time: now.Unix(), Kind: kind, Title: title, Moves: []Move{}}
@@ -162,6 +170,8 @@ func (r *Repo) catchUp(ctx context.Context, t *timeline, kind, title string) err
 	if title == "" {
 		step.Outside = true
 		step.Kind, step.Title = r.explainStep(ctx, step)
+	} else {
+		step.By, _ = ctx.Value(byKey{}).(string)
 	}
 	t.Now = now
 	t.Steps = append(t.Steps, step)

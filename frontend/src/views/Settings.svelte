@@ -1,12 +1,13 @@
 <script lang="ts" module>
   // Kept while the app is open, so coming back lands in the same place.
-  let section = $state<'appearance' | 'general' | 'keyboard' | 'account' | 'about'>('appearance')
+  let section = $state<'appearance' | 'general' | 'agents' | 'keyboard' | 'account' | 'about'>('appearance')
 </script>
 
 <script lang="ts">
   import { slide } from 'svelte/transition'
   import { AboutService, PullService } from '../../bindings/github.com/vxpzr/slipstream'
   import type { Diff } from '../lib/store.svelte'
+  import AgentSettings from '../lib/AgentSettings.svelte'
   import Avatar from '../lib/Avatar.svelte'
   import Dialog from '../lib/Dialog.svelte'
   import DiffView from '../lib/DiffView.svelte'
@@ -21,7 +22,7 @@
 
   const sections = [
     { key: 'appearance', label: 'Appearance' }, { key: 'general', label: 'Git and GitHub' },
-    { key: 'keyboard', label: 'Keyboard' }, { key: 'account', label: 'Account' },
+    { key: 'agents', label: 'AI apps' }, { key: 'keyboard', label: 'Keyboard' }, { key: 'account', label: 'Account' },
     { key: 'about', label: 'About' },
   ] as const
   const groups = [...new Set(commands.map((c) => c.group))]
@@ -139,6 +140,8 @@
               <Tabs label="Merge pull requests with" value={v.mergeMethod} onchange={(mergeMethod) => settings.set({ mergeMethod })}
                 options={[{ key: 'repo', label: 'Repository' }, { key: 'merge', label: 'Merge' }, { key: 'squash', label: 'Squash' }, { key: 'rebase', label: 'Rebase' }]} />
             </div>
+          {:else if s === 'agents'}
+            <AgentSettings />
           {:else if s === 'keyboard'}
             <div class="intro">
               <p>Click a shortcut, then press the new keys. Backspace removes it, and Esc cancels.</p>

@@ -1,5 +1,5 @@
-import { AccountService, PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
+import { AccountService, FixService, PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import type { Account, Fix, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Branch, Commit, Conflict, Diff, DiffLine, File, Finding, Outcome, Return, Slug, Stash, Status, Step, TidyGroup } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
@@ -56,6 +56,8 @@ class Store {
   committing = $state(false)
   /** What was found in a commit that is waiting for an answer. */
   guard = $state.raw<Finding[] | null>(null)
+  /** Something outside Slipstream that a command can put right. */
+  fixing = $state.raw<Fix | null>(null)
 
   /** What History shows. */
   tab = $state<'commits' | 'timeline' | 'tidy'>('commits')
@@ -103,6 +105,8 @@ class Store {
     await updates.start()
     this.recents = (await api.Recents().catch(() => [])) ?? []
     this.ready = true
+    // An unusable Git is only noticed here if there was no repository to open.
+    void FixService.Check().then((fix) => { if (fix && !this.fixing) this.fixing = fix }).catch((e) => console.warn(e))
     setInterval(() => {
       if (document.visibilityState === 'visible' && document.hasFocus()) void this.refresh()
     }, POLL_MS)
@@ -982,7 +986,27 @@ class Store {
     console.error(e)
     const [, first, rest] = /would be overwritten by [\w-]+:\n\s*(.+)((?:\n\s+.+)*)/.exec(message(e)) ?? []
     const more = rest?.split('\n').length - 1
-    this.toast(first ? `This would overwrite your changes to ${first}${more > 0 ? ` and ${more} more` : ''}. Commit or stash them first.` : message(e), undefined, true)
+    void this.#explain(message(e), first ? `This would overwrite your changes to ${first}${more > 0 ? ` and ${more} more` : ''}. Commit or stash them first.` : message(e))
+  }
+
+  /** Offers a fix if there is one for this error, and otherwise only says what it was. */
+  async #explain(error: string, words: string) {
+    const fix = await FixService.Find(error).catch(() => null)
+    if (fix) this.fixing ??= fix
+    else this.toast(words, undefined, true)
+  }
+
+  /** Carries on after a fix. */
+  async fixed(fix: Fix) {
+    this.fixing = null
+    this.toast(fix.identity ? 'Git knows who you are now. Try that again.' : 'That worked. Git is ready.')
+    if (this.repo) return this.refresh()
+    try {
+      const repo = await api.InitialRepo()
+      if (repo) await this.#show(repo)
+    } catch (e) {
+      this.fail(e)
+    }
   }
 
   dismiss(id: number) {

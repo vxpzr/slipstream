@@ -122,6 +122,7 @@ func (s *SetupService) install(folder string, shortcut bool) error {
 	if shortcut {
 		flags += " /DESKTOP"
 	}
+	closeConnectors(folder)
 	// The installer takes the folder last and without quotes, even if it has spaces.
 	if err := command(s.runner, flags+" /D="+folder).Run(); err != nil {
 		return err
@@ -134,6 +135,7 @@ func (s *SetupService) install(folder string, shortcut bool) error {
 }
 
 func (s *SetupService) uninstall() error {
+	closeConnectors(s.info.Folder)
 	if s.info.Now {
 		waitUntilClosed(filepath.Join(s.info.Folder, appFile))
 	}
@@ -160,16 +162,37 @@ func (s *SetupService) uninstall() error {
 	return nil
 }
 
-// waitUntilClosed gives the app a few seconds to finish closing. Windows won't open a
-// running program's file for writing.
-func waitUntilClosed(file string) {
-	for range 40 {
-		f, err := os.OpenFile(file, os.O_RDWR, 0)
-		if err == nil {
-			f.Close()
+// closingFile in the app's folder tells copies that AI apps have started to close. They
+// have no window, so the user could not close them.
+const closingFile = "closing"
+
+func closeConnectors(folder string) {
+	app, sign := filepath.Join(folder, appFile), filepath.Join(folder, closingFile)
+	if !inUse(app) || os.WriteFile(sign, nil, 0o600) != nil {
+		return
+	}
+	defer os.Remove(sign)
+	for range 15 {
+		time.Sleep(200 * time.Millisecond)
+		if !inUse(app) {
 			return
 		}
-		if os.IsNotExist(err) {
+	}
+}
+
+// inUse is whether a program is running. Windows won't open its file for writing then.
+func inUse(file string) bool {
+	f, err := os.OpenFile(file, os.O_RDWR, 0)
+	if err == nil {
+		f.Close()
+	}
+	return err != nil && !os.IsNotExist(err)
+}
+
+// waitUntilClosed gives the app a few seconds to finish closing.
+func waitUntilClosed(file string) {
+	for range 40 {
+		if !inUse(file) {
 			return
 		}
 		time.Sleep(200 * time.Millisecond)

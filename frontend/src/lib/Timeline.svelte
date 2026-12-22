@@ -73,7 +73,7 @@
             <span class="icon"><Icon name={icons[step.kind] ?? 'changes'} /></span>
             <div class="text">
               <div class="truncate title">{step.title}</div>
-              <div class="muted truncate">{ago(step.time)}{step.outside ? ', outside Slipstream' : ''}</div>
+              <div class="muted truncate">{ago(step.time)}{step.outside ? ', outside Slipstream' : step.by ? `, by ${step.by}` : ''}</div>
             </div>
           </div>
         {/snippet}
@@ -87,7 +87,7 @@
             {const back = $derived(p.back)}
             <div class="scroll"><div class="column">
               <h1>{step.title}</h1>
-              <div class="muted">{new Date(step.time * 1000).toLocaleString()}{step.outside ? ', with another program' : ''}</div>
+              <div class="muted">{new Date(step.time * 1000).toLocaleString()}{step.outside ? ', with another program' : step.by ? `, by ${step.by}` : ''}</div>
               {#if back?.problem}
                 <p>You can't go back to before this. {back.problem}</p>
               {:else if back && already(back)}

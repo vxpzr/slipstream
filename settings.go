@@ -21,13 +21,14 @@ type Settings struct {
 	AutoFetch   int               `json:"autoFetch"`   // minutes, 0 for never
 	AllBranches bool              `json:"allBranches"` // whether History shows every branch
 	MergeMethod string            `json:"mergeMethod"` // repo, merge, squash or rebase
+	Agents      string            `json:"agents"`      // what AI apps may do: off, read or ask
 	Keys        map[string]string `json:"keys"`        // changed shortcuts only; empty means none
 }
 
 func loadSettings() Settings {
 	s := Settings{
 		Theme: "system", Motion: "system", CodeSize: 12, TabSize: 4, Ligatures: true,
-		ReopenLast: true, AutoUpdate: true, CheckCommit: true, MergeMethod: "repo",
+		ReopenLast: true, AutoUpdate: true, CheckCommit: true, MergeMethod: "repo", Agents: "off",
 	}
 	if data, err := os.ReadFile(configFile("settings.json")); err == nil {
 		saved := s
@@ -40,6 +41,9 @@ func loadSettings() Settings {
 	s.CodeSize = min(max(s.CodeSize, 10), 20)
 	s.TabSize = min(max(s.TabSize, 1), 8)
 	s.AutoFetch = max(s.AutoFetch, 0)
+	if s.Agents != "read" && s.Agents != "ask" {
+		s.Agents = "off"
+	}
 	if s.Keys == nil {
 		s.Keys = map[string]string{}
 	}
@@ -50,6 +54,7 @@ func loadSettings() Settings {
 type SettingsService struct {
 	mu      sync.Mutex
 	current Settings
+	changed func() // told after every save
 }
 
 func NewSettingsService() *SettingsService { return &SettingsService{current: loadSettings()} }
@@ -62,12 +67,15 @@ func (s *SettingsService) Get() Settings {
 
 func (s *SettingsService) Save(next Settings) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := saveConfig("settings.json", next); err != nil {
-		return err
+	err := saveConfig("settings.json", next)
+	if err == nil {
+		s.current = next
 	}
-	s.current = next
-	return nil
+	s.mu.Unlock()
+	if err == nil && s.changed != nil {
+		s.changed()
+	}
+	return err
 }
 
 // configFile is where Slipstream keeps a file of its own.

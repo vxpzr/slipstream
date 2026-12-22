@@ -20,7 +20,7 @@ Pick your download from the [latest release](https://github.com/vxpzr/slipstream
 | Windows, without installing | **Slipstream-Standalone.exe** |
 | A Mac with Apple Silicon (M1 or newer) | **Slipstream-Mac-Apple-Silicon.dmg** |
 
-**On Windows:** install [Git](https://git-scm.com/downloads) if you don't have it, then open the file. You don't need to be an administrator. Windows may say **"Windows protected your PC"**, because the app isn't signed yet. Click **More info**, then **Run anyway**. You need 64-bit Windows 10 or 11 on an Intel or AMD processor.
+**On Windows:** open the file. If you don't have [Git](https://git-scm.com/downloads), Slipstream offers to install it. You don't need to be an administrator. Windows may say **"Windows protected your PC"**, because the app isn't signed yet. Click **More info**, then **Run anyway**. You need 64-bit Windows 10 or 11 on an Intel or AMD processor.
 
 **On a Mac:** open the file and drag Slipstream into Applications. The first time you open it, macOS will block it, because the app isn't signed with Apple yet. Go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**. If macOS offers to install its developer tools, say yes, because they include Git. You need macOS 12 or newer.
 
@@ -53,7 +53,11 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Undo almost anything:** open **History** > **Timeline**, or press `Ctrl` `Shift` `H`. It lists your commits, merges, rebases, pulls and branch changes, even ones made in a terminal. Pick one and click **Go back to before this**. Changes you haven't committed are never overwritten, and going back can be undone too. It remembers 30 days, and only changes your computer, not GitHub.
 
-**Keep secrets out:** if a commit looks like it holds a password or key, or a file too big for GitHub, Slipstream asks before saving it. The check happens on your computer. It knows the common kinds, so still look for yourself. You can turn it off in **Settings** > **General**.
+**Keep secrets out:** if a commit looks like it holds a password or key, or a file too big for GitHub, Slipstream asks before saving it. The check happens on your computer. It knows the common kinds, so still look for yourself. You can turn it off in **Settings** > **Git and GitHub**.
+
+**Let an AI app help:** open **Settings** > **AI apps** and choose **Look only** or **Ask me first**. Then click **Add to Claude Code**, or copy the settings into Claude Desktop or any other app that supports MCP. The app can read the repositories in your list, and with **Ask me first** it can also commit, switch branches, push and open pull requests. Slipstream shows you each change and waits for your answer. It never hands over your GitHub sign-in, but what an AI app reads goes to the company behind it.
+
+**If something is missing:** Slipstream can fix a few common problems for you, such as Git not being installed. It shows the command first, so you can run it yourself if you'd rather.
 
 **Put changes aside:** press `Ctrl` `Shift` `S` to stash them. They wait at the bottom of **Changes** until you bring them back.
 

@@ -19,6 +19,10 @@ func main() {
 		runSetup(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "--mcp" {
+		runConnector()
+		return
+	}
 	findTools()
 	initial := ""
 	var resumed *Handoff
@@ -36,6 +40,8 @@ func main() {
 	pulls := &PullService{repos: repos, github: accounts.github}
 	about := &AboutService{}
 	updates := &UpdateService{resumed: resumed}
+	fixes := &FixService{accounts: accounts}
+	agents := NewAgentService(repos, pulls, settings)
 
 	app := application.New(application.Options{
 		Name:        "Slipstream",
@@ -47,6 +53,8 @@ func main() {
 			application.NewService(settings),
 			application.NewService(about),
 			application.NewService(updates),
+			application.NewService(fixes),
+			application.NewService(agents),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -55,7 +63,7 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
-	repos.app, accounts.app, pulls.app, about.app, updates.app = app, app, app, app, app
+	repos.app, accounts.app, pulls.app, about.app, updates.app, agents.app = app, app, app, app, app, app
 
 	setMenu(app)
 
@@ -87,6 +95,7 @@ func main() {
 		options.X, options.Y, options.Width, options.Height = resumed.X, resumed.Y, resumed.Width, resumed.Height
 	}
 	updates.window = app.Window.NewWithOptions(options)
+	agents.window = updates.window
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
