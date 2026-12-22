@@ -22,6 +22,9 @@ func TestSignInForPrivateRepositories(t *testing.T) {
 		backend += ".exe"
 	}
 	if _, err := os.Stat(backend); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("this Git can't act as a server, so signing in was not tested")
+		}
 		t.Skip("this Git can't act as a server")
 	}
 	root := t.TempDir()
