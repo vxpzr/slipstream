@@ -337,6 +337,18 @@ func (s *RepoService) UndoCommit(ctx context.Context, repo, hash string) error {
 	})
 }
 
+func (s *RepoService) Tidyable(ctx context.Context, repo string) (*git.TidyList, error) {
+	return with(s, repo, func(r *git.Repo) (*git.TidyList, error) { return r.Tidyable(ctx) })
+}
+
+func (s *RepoService) CheckTidy(ctx context.Context, repo, head string, groups []git.TidyGroup) (*git.TidyProblem, error) {
+	return with(s, repo, func(r *git.Repo) (*git.TidyProblem, error) { return r.CheckTidy(ctx, head, groups) })
+}
+
+func (s *RepoService) Tidy(ctx context.Context, repo, head string, groups []git.TidyGroup) error {
+	return s.doStep(ctx, repo, "tidy", "Tidied commits", func(r *git.Repo) error { return r.Tidy(ctx, head, groups) })
+}
+
 func (s *RepoService) Log(ctx context.Context, repo string, all bool, skip, limit int) ([]git.Commit, error) {
 	return with(s, repo, func(r *git.Repo) ([]git.Commit, error) { return r.Log(ctx, all, skip, limit) })
 }

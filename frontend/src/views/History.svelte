@@ -7,6 +7,7 @@
   import MotionList from '../lib/MotionList.svelte'
   import Swap from '../lib/Swap.svelte'
   import Tabs from '../lib/Tabs.svelte'
+  import TidyView from '../lib/TidyView.svelte'
   import Timeline from '../lib/Timeline.svelte'
   import { layout } from '../lib/graph'
   import { appear } from '../lib/motion'
@@ -44,19 +45,21 @@
 </script>
 
 <div class="page">
-<div class="tabs">
-  <Tabs label="History" value={store.onTimeline ? 'timeline' : 'commits'} onchange={(key) => (store.onTimeline = key === 'timeline')}
-    options={[{ key: 'commits', label: 'Commits' }, { key: 'timeline', label: 'Timeline' }]} />
-  {#if !store.onTimeline}
+<div class={['tabs', { wide: store.tab !== 'commits' }]}>
+  <Tabs label="History" value={store.tab} onchange={(key) => (store.tab = key)}
+    options={[{ key: 'commits', label: 'Commits' }, { key: 'timeline', label: 'Timeline' }, { key: 'tidy', label: 'Tidy' }]} />
+  {#if store.tab === 'commits'}
     <button class={['every', { on: store.allBranches }]} aria-pressed={store.allBranches} aria-label="Show all branches" transition:appear
       title={store.allBranches ? 'Show only this branch' : 'Show all branches'} onclick={() => store.setAllBranches(!store.allBranches)}><Icon name="branch" /></button>
   {/if}
 </div>
 <div class="body">
-<Swap value={store.onTimeline} id={String}>
-{#snippet children(timeline)}
-{#if timeline}
+<Swap value={store.tab} id={String}>
+{#snippet children(tab)}
+{#if tab === 'timeline'}
   <Timeline />
+{:else if tab === 'tidy'}
+  <TidyView />
 {:else if items.length === 0}
   <div class="empty"><strong>No commits yet</strong>Your first commit will show up here.</div>
 {:else}
@@ -122,7 +125,8 @@
 
 <style>
   .page { position: relative; height: 100%; }
-  .tabs { position: absolute; z-index: 1; top: 10px; left: 12px; width: 268px; }
+  .tabs { position: absolute; z-index: 1; top: 10px; left: 12px; width: 268px; transition: width var(--move) var(--ease); }
+  .wide { width: 305px; }
   .every { position: absolute; top: 0; left: 275px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); transition: background var(--quick), color var(--quick); }
   .every:hover { color: var(--text); background: color-mix(in srgb, var(--text), transparent 94%); }
   .every.on { color: var(--accent); background: var(--accent-soft); }

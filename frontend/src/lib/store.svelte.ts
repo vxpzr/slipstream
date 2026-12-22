@@ -1,6 +1,6 @@
 import { AccountService, PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Branch, Commit, Conflict, Diff, DiffLine, File, Finding, Outcome, Return, Slug, Stash, Status, Step } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
+import type { Branch, Commit, Conflict, Diff, DiffLine, File, Finding, Outcome, Return, Slug, Stash, Status, Step, TidyGroup } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
 import { updates } from './updates.svelte'
@@ -57,8 +57,8 @@ class Store {
   /** What was found in a commit that is waiting for an answer. */
   guard = $state.raw<Finding[] | null>(null)
 
-  /** Whether History shows the timeline instead of commits. */
-  onTimeline = $state(false)
+  /** What History shows. */
+  tab = $state<'commits' | 'timeline' | 'tidy'>('commits')
   /** What happened, newest first, and the repository it happened in. */
   steps = $state.raw<{ repo: string; list: Step[] }>({ repo: '', list: [] })
   goingBack = $state(false)
@@ -542,6 +542,19 @@ class Store {
       const said = this.steps.list.find((s) => s.id === id)?.title ?? 'Went back'
       this.toast(stash ? `${said}. Your changes are in a stash.` : said, { label: 'Undo', run: () => { if (from === this.repo) void this.goBack({ id }) } })
     }
+  }
+
+  /** Replaces the commits that aren't pushed with a new arrangement of them. */
+  async tidy(head: string, groups: TidyGroup[]) {
+    if (this.joining) return
+    const from = this.repo
+    this.joining = true
+    const done = await this.#change((repo) => api.Tidy(repo.path, head, groups))
+    this.joining = false
+    if (!done || from !== this.repo) return
+    await this.loadSteps()
+    const step = this.steps.list.find((s) => s.kind === 'tidy')
+    this.toast('Tidied your commits', step && { label: 'Undo', run: () => { if (from === this.repo) void this.goBack(step) } })
   }
 
   /** Brings back a discard or a deleted stash from the timeline. */

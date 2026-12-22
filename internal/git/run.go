@@ -73,12 +73,20 @@ func run(ctx context.Context, dir string, timeout time.Duration, stdin string, a
 	return runWith(ctx, "git", dir, timeout, stdin, args...)
 }
 
+type envKey struct{}
+
+// withEnv sets environment variables for the Git commands run with a context.
+func withEnv(ctx context.Context, vars ...string) context.Context {
+	return context.WithValue(ctx, envKey{}, vars)
+}
+
 func environment(ctx context.Context, command string) []string {
 	literal := "1" // a file named "*.go" means that file
 	if command == "stash" {
 		literal = "0" // stash uses a pattern of its own to clear away new files
 	}
-	return append(append(os.Environ(), signIn(ctx, command)...),
+	extra, _ := ctx.Value(envKey{}).([]string)
+	return append(append(append(os.Environ(), signIn(ctx, command)...), extra...),
 		"GIT_TERMINAL_PROMPT=0", // there is no terminal to answer in
 		"GIT_OPTIONAL_LOCKS=0",  // background reads must not block the user's own commands
 		"GIT_LITERAL_PATHSPECS="+literal,

@@ -40,7 +40,7 @@ type Move struct {
 type Step struct {
 	ID      string `json:"id"`
 	Time    int64  `json:"time"`
-	Kind    string `json:"kind"` // commit, uncommit, merge, rebase, pull, switch, branch, back, discard, stash or other
+	Kind    string `json:"kind"` // commit, uncommit, tidy, merge, rebase, pull, switch, branch, back, discard, stash or other
 	Title   string `json:"title"`
 	Outside bool   `json:"outside"` // done with another program
 	From    Place  `json:"from"`
@@ -381,7 +381,7 @@ func (r *Repo) plan(ctx context.Context, t *timeline, id string) (*Return, *stat
 		if s.Discard != "" || s.Stash != nil {
 			continue
 		}
-		out.Soft = out.Soft && (s.Kind == "commit" || s.Kind == "uncommit")
+		out.Soft = out.Soft && (s.Kind == "commit" || s.Kind == "uncommit" || s.Kind == "tidy")
 		want.Head = s.From
 		for _, m := range s.Moves {
 			if m.From == "" {

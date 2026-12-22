@@ -69,17 +69,20 @@ func (r *Repo) Unstage(ctx context.Context, paths []string) error {
 
 func nulList(paths []string) string { return strings.Join(paths, "\x00") + "\x00" }
 
-// Commit records the staged files and returns the new commit's hash.
-func (r *Repo) Commit(ctx context.Context, summary, body string) (string, error) {
-	summary, body = strings.TrimSpace(summary), strings.TrimSpace(body)
-	if summary == "" {
-		return "", errors.New("Write a summary first.")
-	}
-	message := summary + "\n"
-	if body != "" {
+func commitMessage(summary, body string) string {
+	message := strings.TrimSpace(summary) + "\n"
+	if body = strings.TrimSpace(body); body != "" {
 		message += "\n" + body + "\n"
 	}
-	if err := r.change(ctx, slowTimeout, message, "commit", "--cleanup=whitespace", "-F", "-"); err != nil {
+	return message
+}
+
+// Commit records the staged files and returns the new commit's hash.
+func (r *Repo) Commit(ctx context.Context, summary, body string) (string, error) {
+	if strings.TrimSpace(summary) == "" {
+		return "", errors.New("Write a summary first.")
+	}
+	if err := r.change(ctx, slowTimeout, commitMessage(summary, body), "commit", "--cleanup=whitespace", "-F", "-"); err != nil {
 		return "", err
 	}
 	return r.head(ctx)

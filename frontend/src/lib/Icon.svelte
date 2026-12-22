@@ -19,6 +19,7 @@
     undo: 'M4 9h10a5.500 5.500 0 0 1 0 11H8M8 5 4 9l4 4',
     stash: 'M4 4h16v5H4zM5.500 9v11h13V9M10 13h4',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
     folder: 'M3 6h6l2 2.500h10V19H3z',
   }
   export type IconName = keyof typeof paths
