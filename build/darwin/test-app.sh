@@ -10,6 +10,7 @@ work=$(mktemp -d)
 
 ok() { echo "ok: $1"; }
 fail() { echo "FAILED: $1"; cat "$work/log" 2> /dev/null || true; screencapture -x "$pictures/mac-failed.png" || true; exit 1; }
+dock_icons() { osascript -e 'tell application "System Events" to tell process "Dock" to count (UI elements of list 1 whose name is "Slipstream")' 2>&1 || true; }
 wait_for() { for _ in $(seq 60); do if eval "$1"; then return 0; fi; sleep 0.5; done; return 1; }
 
 [ ! -e "$app" ] || { echo "Slipstream is already installed here. Run this on another Mac."; exit 1; }
@@ -55,9 +56,11 @@ cp "$older" "$program"
 codesign --force --deep --sign - "$app"
 # Keep it in the Dock, as people do, to see that its icon still leads to the app afterwards.
 defaults write com.apple.dock persistent-apps -array "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$app</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>"
-killall Dock
-sleep 3
+defaults write com.apple.dock recent-apps -array # the first launch above left one here
+killall -KILL Dock # so that it can't save its old list on the way out
+sleep 4
 screencapture -x "$pictures/mac-pinned.png" || true
+[ "$(dock_icons)" = 1 ] || fail "the Dock starts with one icon, not $(dock_icons)"
 echo '{"autoUpdate":true}' > "$work/config/settings.json"
 node "$(dirname "$0")/../pretend-release.mjs" "$dmg" Slipstream-Mac-Apple-Silicon.dmg &
 server=$!
@@ -77,9 +80,7 @@ wait_for '[ ! -e "$work/config/restart.json" ] && [ -z "$(find /Applications -ma
 ok 'leaves nothing behind'
 sleep 2
 screencapture -x "$pictures/mac-updated.png" || true
-icons=$(osascript -e 'tell application "System Events" to tell process "Dock" to count (UI elements of list 1 whose name is "Slipstream")' 2>&1 || true)
-echo "Dock: $icons"
-[ "$icons" = 1 ] || fail 'the Dock shows one icon'
+[ "$(dock_icons)" = 1 ] || fail "the Dock still has one icon, not $(dock_icons)"
 ok 'keeps its one icon in the Dock'
 osascript -e 'tell application "Slipstream" to quit' || true
 wait_for '! pgrep -x slipstream > /dev/null' || fail 'the new version quits'
