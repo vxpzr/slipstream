@@ -50,15 +50,16 @@ func installedApp() string {
 
 func canUpdate() bool {
 	app := installedApp()
-	return app != "" && updateFile() != "" && unix.Access(filepath.Dir(app), unix.W_OK) == nil
+	return app != "" && updateFile() != "" && unix.Access(app, unix.W_OK) == nil && unix.Access(filepath.Dir(app), unix.W_OK) == nil
 }
 
 func putInPlace(ctx context.Context, dmg, version string) error {
 	return swapApp(ctx, dmg, installedApp(), version)
 }
 
-// swapApp replaces app with the one in the DMG. The two change places in a single step,
-// so there is a whole app there at every moment, and nothing changes if this fails.
+// swapApp replaces what is inside app with the one in the DMG. The two change places in a
+// single step, so there is a whole app there at every moment, and nothing changes if this
+// fails. The .app folder itself stays, because the Dock would follow it if it moved.
 func swapApp(ctx context.Context, dmg, app, version string) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
@@ -88,7 +89,15 @@ func swapApp(ctx context.Context, dmg, app, version string) (err error) {
 			return fmt.Errorf("the new app has %s %q, not %q", key, got, want)
 		}
 	}
-	return unix.RenamexNp(next, app, unix.RENAME_SWAP)
+	if err := unix.RenamexNp(filepath.Join(next, "Contents"), filepath.Join(app, "Contents"), unix.RENAME_SWAP); err != nil {
+		return err
+	}
+	// macOS remembers an app's details until its date changes.
+	now := time.Now()
+	if err := os.Chtimes(app, now, now); err != nil {
+		log.Printf("update: %v", err)
+	}
+	return nil
 }
 
 func copyFromImage(ctx context.Context, dmg, to string) error {

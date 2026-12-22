@@ -53,6 +53,12 @@ program=$app/Contents/MacOS/slipstream
 cp "$program" "$work/current"
 cp "$older" "$program"
 codesign --force --deep --sign - "$app"
+# Keep it in the Dock, as people do, to see that its icon still leads to the app afterwards.
+defaults write com.apple.dock persistent-apps -array "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>$app</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>"
+defaults write com.apple.dock recent-apps -array
+killall Dock
+sleep 3
+screencapture -x "$pictures/mac-pinned.png" || true
 echo '{"autoUpdate":true}' > "$work/config/settings.json"
 node "$(dirname "$0")/../pretend-release.mjs" "$dmg" Slipstream-Mac-Apple-Silicon.dmg &
 server=$!
@@ -72,6 +78,11 @@ wait_for '[ ! -e "$work/config/restart.json" ] && [ -z "$(find /Applications -ma
 ok 'leaves nothing behind'
 sleep 2
 screencapture -x "$pictures/mac-updated.png" || true
+# The Dock's list of icons, one line for each place that one leads to.
+icons=$(defaults export com.apple.dock - | grep -io 'file://[^<]*slipstream[^<]*' | sort || true)
+echo "Dock: $icons"
+[ "$icons" = "file://$app/" ] || fail 'the Dock has one icon, for the app itself'
+ok 'keeps its one icon in the Dock'
 osascript -e 'tell application "Slipstream" to quit' || true
 wait_for '! pgrep -x slipstream > /dev/null' || fail 'the new version quits'
 echo 'The Mac app works.'
