@@ -45,6 +45,8 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Combine branches:** press `Ctrl` `Shift` `M`, pick a branch, then choose **Merge** or **Rebase**. If both branches changed the same lines, Slipstream shows the two versions and you click the one to keep. Click both to keep both. **Stop** puts everything back as it was.
 
+**Tidy your list:** right-click a repository on the left to open its folder, see it on GitHub, copy its path or remove it. **Remove** only takes it off the list, and its files stay on your computer.
+
 **Change someone else's project:** if you can't push to a repository, Slipstream offers to fork it. Your commits then go to your own copy, and pull requests go to the original. You can also tick **Fork it to my account first** when you clone. To bring in the original's new work, press `Ctrl` `Shift` `M` and pick the branch that starts with `upstream/`.
 
 Committed by mistake? Click **Undo** in the message that pops up after you commit. It only stays for a few seconds, and it works until you push.
@@ -96,7 +98,9 @@ On a Mac, use `⌘` in place of `Ctrl`.
 
 **"Git was not found."** Install Git, then restart Slipstream.
 
-**A private repository "could not be found" when you clone it.** Slipstream uses Git's own sign-in for downloads. Check that `git clone` works for it in a terminal.
+**A private repository won't clone.** On a Mac, sign in to GitHub in Slipstream first. On Windows, Git signs in by itself and may open a window asking you to. In both cases, use an account that can see the repository.
+
+**GitHub refuses a push that changes a workflow file.** On a Mac, sign out in **Settings** > **Account**, sign in again, then push.
 
 ## Build it yourself
 
@@ -130,7 +134,6 @@ The app is then in the `bin` folder. On Windows, open `bin\slipstream.exe`.
 | `build` | Icons and packaging |
 
 Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).
-
 
 **Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, then push a tag such as `v0.2.0`. GitHub builds and tests every download and leaves a draft release for you to publish.
 
