@@ -1,11 +1,11 @@
 import { AccountService, PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Branch, Commit, Conflict, Diff, DiffLine, File, Outcome, Slug, Stash, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
+import type { Branch, Commit, Conflict, Diff, DiffLine, File, Finding, Outcome, Return, Slug, Stash, Status, Step } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
 import { updates } from './updates.svelte'
 
-export type { Branch, Commit, Conflict, Diff, DiffLine, File, RepoInfo, Stash, Status }
+export type { Branch, Commit, Conflict, Diff, DiffLine, File, RepoInfo, Return, Stash, Status, Step }
 export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'settings'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
@@ -54,6 +54,14 @@ class Store {
   summary = $state('')
   body = $state('')
   committing = $state(false)
+  /** What was found in a commit that is waiting for an answer. */
+  guard = $state.raw<Finding[] | null>(null)
+
+  /** Whether History shows the timeline instead of commits. */
+  onTimeline = $state(false)
+  /** What happened, newest first, and the repository it happened in. */
+  steps = $state.raw<{ repo: string; list: Step[] }>({ repo: '', list: [] })
+  goingBack = $state(false)
 
   commits = $state.raw<Commit[]>([])
   allLoaded = $state(false)
@@ -461,6 +469,68 @@ class Store {
     if (await this.#change((repo) => api.Abort(repo.path))) this.toast('Stopped. Your branch is back where it was.')
   }
 
+  // --- Timeline
+
+  async loadSteps() {
+    const repo = this.repo
+    if (!repo) return
+    try {
+      const list = (await api.Timeline(repo.path)) ?? []
+      if (repo !== this.repo || (this.steps.repo === repo.path && same(list, this.steps.list))) return
+      this.steps = { repo: repo.path, list }
+    } catch (e) {
+      if (repo === this.repo) this.fail(e)
+    }
+  }
+
+  /** What going back to before a step would do. */
+  async before(step: Step): Promise<Return | null> {
+    try {
+      return this.repo && (await api.Before(this.repo.path, step.id))
+    } catch (e) {
+      console.warn(e) // it may have gone from the timeline just now
+      return null
+    }
+  }
+
+  /** Puts the branches back to how they were before a step. */
+  async goBack(step: { id: string }, stash = false) {
+    const from = this.repo
+    if (!from || this.goingBack || this.syncing || this.committing || this.joining) return
+    this.goingBack = true
+    let clash = false
+    const done = await this.#change(async (repo) => {
+      if (stash) await api.StashSave(repo.path, '')
+      try {
+        return await api.GoBack(repo.path, step.id)
+      } catch (e) {
+        if (!message(e).includes('would be overwritten')) throw e
+        clash = true
+        return ''
+      }
+    })
+    this.goingBack = false
+    if (from !== this.repo) return
+    if (stash) await this.#loadStashes()
+    await this.loadSteps()
+    if (clash) {
+      this.toast('Going back would overwrite changes you haven’t committed.', { label: 'Stash and go back', run: () => { if (from === this.repo) void this.goBack(step, true) } }, true)
+    } else if (done) {
+      const id = done.value
+      const said = this.steps.list.find((s) => s.id === id)?.title ?? 'Went back'
+      this.toast(stash ? `${said}. Your changes are in a stash.` : said, { label: 'Undo', run: () => { if (from === this.repo) void this.goBack({ id }) } })
+    }
+  }
+
+  /** Brings back a discard or a deleted stash from the timeline. */
+  async bringBack(step: Step) {
+    if (step.stash) {
+      await this.#keepStash(step.stash)
+      this.toast('The stash is back in Changes')
+    } else await this.undoDiscard(step.discard)
+    await this.loadSteps()
+  }
+
   choicesFor(path: string, c: Conflict): Side[][] {
     return this.#choices[`${path}|${c.tag}`] ?? Array.from({ length: c.open }, () => [])
   }
@@ -610,7 +680,7 @@ class Store {
   }
 
   async dropStash(stash: Stash) {
-    const done = await this.#change((repo) => api.StashDrop(repo.path, stash.hash))
+    const done = await this.#change((repo) => api.StashDrop(repo.path, stash))
     await this.#loadStashes()
     const from = this.repo
     if (done) this.toast('Deleted the stash', { label: 'Undo', run: () => { if (from === this.repo) void this.#keepStash(stash) } })
@@ -621,13 +691,24 @@ class Store {
     await this.#loadStashes()
   }
 
-  async commitStaged() {
+  /** Commits, but asks first if something looks wrong. `checked` is the answer to that. */
+  async commitStaged(checked = false) {
     const repo = this.repo
+    this.guard = null
     if (!repo || this.committing || !this.summary.trim() || !this.status?.staged?.length) return
     this.committing = true
     const { summary, body } = this
     try {
       await this.#queue
+      if (!checked && settings.values.checkCommit) {
+        // Trouble with the check is no reason to refuse a commit.
+        const found = await api.CheckStaged(repo.path).catch((e) => void console.warn(e))
+        if (repo !== this.repo) return
+        if (found?.length) {
+          this.guard = found
+          return
+        }
+      }
       const hash = await api.Commit(repo.path, summary, body)
       if (repo === this.repo) this.summary = this.body = ''
       this.toast(`Committed “${summary.trim()}”`, { label: 'Undo', run: () => void this.#undo(repo, hash, summary, body) })
@@ -637,6 +718,15 @@ class Store {
       this.committing = false
     }
     await this.refresh()
+  }
+
+  /** Unstages what the check found, and leaves the files alone. */
+  async leaveOut() {
+    const paths = new Set(this.guard?.map((f) => f.path))
+    this.guard = null
+    const files = (this.status?.staged ?? []).filter((f) => paths.has(f.path))
+    await this.setStaged(files, false)
+    this.toast(files.length === 1 ? 'Left it out of the commit. The file is still here.' : `Left ${files.length} files out of the commit. They are still here.`)
   }
 
   async #undo(repo: RepoInfo, hash: string, summary: string, body: string) {

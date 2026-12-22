@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"time"
 
@@ -73,7 +74,7 @@ func (s *PullService) Reply(ctx context.Context, repo git.Slug, number int, thre
 
 // Checkout switches the local repository to a pull request's branch and returns the branch's name.
 func (s *PullService) Checkout(ctx context.Context, path string, repo git.Slug, number int, head *git.Slug, branch string) (string, error) {
-	return with(s.repos, path, func(r *git.Repo) (string, error) { return r.CheckoutPull(ctx, repo, number, head, branch) })
+	return step(ctx, s.repos, path, "switch", fmt.Sprintf("Switched to pull request #%d", number), func(r *git.Repo) (string, error) { return r.CheckoutPull(ctx, repo, number, head, branch) })
 }
 
 // PullStart is what is needed to begin a pull request from the current branch.

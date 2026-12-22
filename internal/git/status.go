@@ -54,6 +54,9 @@ func (r *Repo) Status(ctx context.Context) (*Status, error) {
 	return s, nil
 }
 
+// Operation is what Git is in the middle of: merge, rebase, cherry-pick, revert or nothing.
+func (r *Repo) Operation() string { return r.operation() }
+
 func (r *Repo) operation() string {
 	for _, op := range []struct{ file, name string }{
 		{"rebase-merge", "rebase"}, {"rebase-apply", "rebase"},

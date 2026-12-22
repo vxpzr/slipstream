@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,6 +29,8 @@ type Repo struct {
 	gitDir string
 	// write keeps our own commands from fighting over Git's index lock.
 	write sync.Mutex
+	// timing is held while the timeline is being written. Take it before write.
+	timing sync.Mutex
 }
 
 // cappedBuffer keeps the first maxOutput bytes and drops the rest, so a huge
@@ -86,6 +89,13 @@ func environment(ctx context.Context, command string) []string {
 }
 
 func runWith(ctx context.Context, program, dir string, timeout time.Duration, stdin string, args ...string) (result, error) {
+	var out cappedBuffer
+	err := runTo(ctx, program, dir, timeout, stdin, &out, args...)
+	return result{out: out.String(), truncated: out.truncated}, err
+}
+
+// runTo is runWith for output that is too big to keep.
+func runTo(ctx context.Context, program, dir string, timeout time.Duration, stdin string, out io.Writer, args ...string) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -97,29 +107,28 @@ func runWith(ctx context.Context, program, dir string, timeout time.Duration, st
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
-	var stdout, stderr cappedBuffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var stderr cappedBuffer
+	cmd.Stdout, cmd.Stderr = out, &stderr
 
 	err := cmd.Run()
-	res := result{out: stdout.String(), truncated: stdout.truncated}
 	if err == nil {
-		return res, nil
+		return nil
 	}
 	if errors.Is(err, exec.ErrNotFound) {
-		return res, errors.New("Git was not found. Install Git, then restart Slipstream.")
+		return errors.New("Git was not found. Install Git, then restart Slipstream.")
 	}
 	if ctx.Err() == context.DeadlineExceeded {
-		return res, fmt.Errorf("git %s took too long and was stopped", args[0])
+		return fmt.Errorf("git %s took too long and was stopped", args[0])
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = strings.TrimSpace(res.out) // e.g. "nothing to commit" goes to stdout
+		if kept, ok := out.(*cappedBuffer); ok && msg == "" {
+			msg = strings.TrimSpace(kept.String()) // e.g. "nothing to commit" goes to stdout
 		}
-		return res, &Error{Args: args, Code: exit.ExitCode(), Stderr: explain(msg)}
+		return &Error{Args: args, Code: exit.ExitCode(), Stderr: explain(msg)}
 	}
-	return res, err
+	return err
 }
 
 // directGit is the program behind Git for Windows' launcher. Skipping the launcher

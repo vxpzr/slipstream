@@ -5,6 +5,8 @@
   import Icon from '../lib/Icon.svelte'
   import MotionList from '../lib/MotionList.svelte'
   import Swap from '../lib/Swap.svelte'
+  import Tabs from '../lib/Tabs.svelte'
+  import Timeline from '../lib/Timeline.svelte'
   import { appear } from '../lib/motion'
   import { store } from '../lib/store.svelte'
   import { ago } from '../lib/time'
@@ -38,7 +40,17 @@
   const refName = (ref: string) => ref.replace(/^HEAD -> /, '').replace(/^tag: /, '')
 </script>
 
-{#if items.length === 0}
+<div class="page">
+<div class="tabs">
+  <Tabs label="History" value={store.onTimeline ? 'timeline' : 'commits'} onchange={(key) => (store.onTimeline = key === 'timeline')}
+    options={[{ key: 'commits', label: 'Commits' }, { key: 'timeline', label: 'Timeline' }]} />
+</div>
+<div class="body">
+<Swap value={store.onTimeline} id={String}>
+{#snippet children(timeline)}
+{#if timeline}
+  <Timeline />
+{:else if items.length === 0}
   <div class="empty"><strong>No commits yet</strong>Your first commit will show up here.</div>
 {:else}
   <div class="view">
@@ -89,10 +101,17 @@
     </section>
   </div>
 {/if}
+{/snippet}
+</Swap>
+</div>
+</div>
 
 <style>
+  .page { position: relative; height: 100%; }
+  .tabs { position: absolute; z-index: 1; top: 10px; left: 12px; width: 305px; }
+  .body { height: 100%; }
   .view { height: 100%; display: flex; }
-  .side { width: 330px; flex: none; padding: 6px 0; border-right: 1px solid var(--line); }
+  .side { width: 330px; flex: none; padding: 46px 0 6px; border-right: 1px solid var(--line); }
   .commit { height: 100%; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
   .line { display: flex; align-items: center; gap: 6px; }
   .subject { flex: 1; min-width: 0; font-weight: 500; }

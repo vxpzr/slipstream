@@ -41,6 +41,10 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Throw changes away:** point at a file and click the arrow beside it. Slipstream keeps a copy for 30 days. To get the latest one back, press `Ctrl` `K` and choose **Bring back the last discarded changes**.
 
+**Undo almost anything:** open **History** > **Timeline**, or press `Ctrl` `Shift` `H`. It lists your commits, merges, rebases, pulls and branch changes, even ones made in a terminal. Pick one and click **Go back to before this**. Changes you haven't committed are never overwritten, and going back can be undone too. It remembers 30 days, and only changes your computer, not GitHub.
+
+**Keep secrets out:** if a commit looks like it holds a password or key, or a file too big for GitHub, Slipstream asks before saving it. The check happens on your computer. It knows the common kinds, so still look for yourself. You can turn it off in **Settings** > **General**.
+
 **Put changes aside:** press `Ctrl` `Shift` `S` to stash them. They wait at the bottom of **Changes** until you bring them back.
 
 **Combine branches:** press `Ctrl` `Shift` `M`, pick a branch, then choose **Merge** or **Rebase**. If both branches changed the same lines, Slipstream shows the two versions and you click the one to keep. Click both to keep both. **Stop** puts everything back as it was.
@@ -59,6 +63,7 @@ On a Mac, use `⌘` in place of `Ctrl`.
 |---|---|
 | `Ctrl` `K` | Search for any command, branch or repository |
 | `Ctrl` `1` to `4` | Switch between Inbox, Changes, History and Pull requests |
+| `Ctrl` `Shift` `H` | Timeline, to undo things |
 | `Ctrl` `O` | Open a repository |
 | `Ctrl` `Shift` `O` | Clone a repository |
 | `Ctrl` `Shift` `M` | Merge or rebase |
@@ -79,7 +84,8 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | View changes and commit them | |
 | Code in colour, for more than 50 languages | |
 | Commit only the lines you pick | |
-| Undo a commit or a discard | |
+| Undo almost anything from a timeline | |
+| A warning before you commit a secret or a huge file | |
 | Stash changes for later | |
 | Merge, rebase and fix conflicts | |
 | Clone and fork repositories | |

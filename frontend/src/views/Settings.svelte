@@ -126,6 +126,10 @@
               {@render toggle('Open the last repository at launch', v.reopenLast, (reopenLast) => settings.set({ reopenLast }))}
             </div>
             <div class="row">
+              <div><strong>Check commits for secrets</strong><p>Asks before you commit something that looks like a password or key, or a file too large for GitHub. Nothing leaves your computer.</p></div>
+              {@render toggle('Check commits for secrets', v.checkCommit, (checkCommit) => settings.set({ checkCommit }))}
+            </div>
+            <div class="row">
               <div><strong>Fetch in the background</strong><p>Checks the open repository for new commits. It never changes your files.</p></div>
               <Tabs label="Fetch in the background" value={String(v.autoFetch)} onchange={(n) => settings.set({ autoFetch: Number(n) })}
                 options={[{ key: '0', label: 'Off' }, { key: '5', label: '5 min' }, { key: '15', label: '15 min' }, { key: '60', label: '1 hour' }]} />

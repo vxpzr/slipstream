@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -201,6 +203,47 @@ func (s *RepoService) do(path string, fn func(*git.Repo) error) error {
 	return fn(r)
 }
 
+// step is with, for things that may move branches. It adds them to the timeline.
+func step[T any](ctx context.Context, s *RepoService, path, kind, title string, fn func(*git.Repo) (T, error)) (out T, err error) {
+	r, err := s.repo(path)
+	if err != nil {
+		return out, err
+	}
+	err = r.Step(ctx, kind, title, func() error {
+		out, err = fn(r)
+		return err
+	})
+	return out, err
+}
+
+func (s *RepoService) doStep(ctx context.Context, path, kind, title string, fn func(*git.Repo) error) error {
+	r, err := s.repo(path)
+	if err != nil {
+		return err
+	}
+	return r.Step(ctx, kind, title, func() error { return fn(r) })
+}
+
+func quote(text string) string { return "“" + strings.TrimSpace(text) + "”" }
+
+// Timeline lists what happened in a repository, newest first.
+func (s *RepoService) Timeline(ctx context.Context, repo string) ([]git.Step, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.Step, error) { return r.Timeline(ctx) })
+}
+
+func (s *RepoService) Before(ctx context.Context, repo, id string) (*git.Return, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Return, error) { return r.Before(ctx, id) })
+}
+
+func (s *RepoService) GoBack(ctx context.Context, repo, id string) (string, error) {
+	return with(s, repo, func(r *git.Repo) (string, error) { return r.GoBack(ctx, id) })
+}
+
+// CheckStaged looks for things that may not belong in the next commit.
+func (s *RepoService) CheckStaged(ctx context.Context, repo string) ([]git.Finding, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.Finding, error) { return r.CheckStaged(ctx) })
+}
+
 func (s *RepoService) Status(ctx context.Context, repo string) (*git.Status, error) {
 	return with(s, repo, func(r *git.Repo) (*git.Status, error) { return r.Status(ctx) })
 }
@@ -222,11 +265,27 @@ func (s *RepoService) StageLines(ctx context.Context, repo string, file git.File
 }
 
 func (s *RepoService) Discard(ctx context.Context, repo string, files []git.File) (string, error) {
-	return with(s, repo, func(r *git.Repo) (string, error) { return r.Discard(ctx, files) })
+	return with(s, repo, func(r *git.Repo) (string, error) {
+		id, err := r.Discard(ctx, files)
+		if err == nil {
+			what := fmt.Sprintf("%d files", len(files))
+			if len(files) == 1 {
+				what = files[0].Path
+			}
+			r.NoteDiscard(id, "Discarded changes to "+what)
+		}
+		return id, err
+	})
 }
 
 func (s *RepoService) DiscardLines(ctx context.Context, repo string, file git.File, tag string, lines []int) (string, error) {
-	return with(s, repo, func(r *git.Repo) (string, error) { return r.DiscardLines(ctx, file, tag, lines) })
+	return with(s, repo, func(r *git.Repo) (string, error) {
+		id, err := r.DiscardLines(ctx, file, tag, lines)
+		if err == nil {
+			r.NoteDiscard(id, "Discarded lines in "+file.Path)
+		}
+		return id, err
+	})
 }
 
 func (s *RepoService) UndoDiscard(repo, id string) (int, error) {
@@ -253,8 +312,14 @@ func (s *RepoService) StashRestore(ctx context.Context, repo, hash string) error
 	return s.do(repo, func(r *git.Repo) error { return r.StashRestore(ctx, hash) })
 }
 
-func (s *RepoService) StashDrop(ctx context.Context, repo, hash string) error {
-	return s.do(repo, func(r *git.Repo) error { return r.StashDrop(ctx, hash) })
+func (s *RepoService) StashDrop(ctx context.Context, repo string, stash git.Stash) error {
+	return s.do(repo, func(r *git.Repo) error {
+		err := r.StashDrop(ctx, stash.Hash)
+		if err == nil {
+			r.NoteStashDrop(stash)
+		}
+		return err
+	})
 }
 
 func (s *RepoService) StashKeep(ctx context.Context, repo string, stash git.Stash) error {
@@ -262,11 +327,14 @@ func (s *RepoService) StashKeep(ctx context.Context, repo string, stash git.Stas
 }
 
 func (s *RepoService) Commit(ctx context.Context, repo, summary, body string) (string, error) {
-	return with(s, repo, func(r *git.Repo) (string, error) { return r.Commit(ctx, summary, body) })
+	return step(ctx, s, repo, "commit", "Committed "+quote(summary), func(r *git.Repo) (string, error) { return r.Commit(ctx, summary, body) })
 }
 
 func (s *RepoService) UndoCommit(ctx context.Context, repo, hash string) error {
-	return s.do(repo, func(r *git.Repo) error { return r.UndoCommit(ctx, hash) })
+	return s.do(repo, func(r *git.Repo) error {
+		title := "Undid " + quote(r.Subject(ctx, hash))
+		return r.Step(ctx, "uncommit", title, func() error { return r.UndoCommit(ctx, hash) })
+	})
 }
 
 func (s *RepoService) Log(ctx context.Context, repo string, skip, limit int) ([]git.Commit, error) {
@@ -282,15 +350,18 @@ func (s *RepoService) CommitDiff(ctx context.Context, repo, hash string, file gi
 }
 
 func (s *RepoService) Branches(ctx context.Context, repo string) ([]git.Branch, error) {
-	return with(s, repo, func(r *git.Repo) ([]git.Branch, error) { return r.Branches(ctx) })
+	return with(s, repo, func(r *git.Repo) ([]git.Branch, error) {
+		r.Notice(ctx) // the interface asks for these whenever something has moved
+		return r.Branches(ctx)
+	})
 }
 
 func (s *RepoService) SwitchBranch(ctx context.Context, repo, name string, remote bool) error {
-	return s.do(repo, func(r *git.Repo) error { return r.SwitchBranch(ctx, name, remote) })
+	return s.doStep(ctx, repo, "switch", "Switched to "+name, func(r *git.Repo) error { return r.SwitchBranch(ctx, name, remote) })
 }
 
 func (s *RepoService) CreateBranch(ctx context.Context, repo, name string) error {
-	return s.do(repo, func(r *git.Repo) error { return r.CreateBranch(ctx, name) })
+	return s.doStep(ctx, repo, "branch", "Created "+name, func(r *git.Repo) error { return r.CreateBranch(ctx, name) })
 }
 
 func (s *RepoService) Fetch(ctx context.Context, repo string) error {
@@ -298,19 +369,19 @@ func (s *RepoService) Fetch(ctx context.Context, repo string) error {
 }
 
 func (s *RepoService) Pull(ctx context.Context, repo string) error {
-	return s.do(repo, func(r *git.Repo) error { return r.Pull(ctx) })
+	return s.doStep(ctx, repo, "pull", "Pulled", func(r *git.Repo) error { return r.Pull(ctx) })
 }
 
 func (s *RepoService) PullWith(ctx context.Context, repo string, rebase bool) (*git.Outcome, error) {
-	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.PullWith(ctx, rebase) })
+	return step(ctx, s, repo, "pull", "Pulled", func(r *git.Repo) (*git.Outcome, error) { return r.PullWith(ctx, rebase) })
 }
 
 func (s *RepoService) Merge(ctx context.Context, repo, name string, remote bool) (*git.Outcome, error) {
-	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.Merge(ctx, name, remote) })
+	return step(ctx, s, repo, "merge", "Merged "+name, func(r *git.Repo) (*git.Outcome, error) { return r.Merge(ctx, name, remote) })
 }
 
 func (s *RepoService) Rebase(ctx context.Context, repo, name string, remote bool) (*git.Outcome, error) {
-	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.Rebase(ctx, name, remote) })
+	return step(ctx, s, repo, "rebase", "Rebased onto "+name, func(r *git.Repo) (*git.Outcome, error) { return r.Rebase(ctx, name, remote) })
 }
 
 func (s *RepoService) Compare(ctx context.Context, repo, name string, remote bool) (*git.Distance, error) {
@@ -318,7 +389,12 @@ func (s *RepoService) Compare(ctx context.Context, repo, name string, remote boo
 }
 
 func (s *RepoService) Continue(ctx context.Context, repo string) (*git.Outcome, error) {
-	return with(s, repo, func(r *git.Repo) (*git.Outcome, error) { return r.Continue(ctx) })
+	r, err := s.repo(repo)
+	if err != nil {
+		return nil, err
+	}
+	kind := r.Operation()
+	return step(ctx, s, repo, kind, "Finished a "+kind, func(r *git.Repo) (*git.Outcome, error) { return r.Continue(ctx) })
 }
 
 func (s *RepoService) Abort(ctx context.Context, repo string) error {
@@ -326,7 +402,7 @@ func (s *RepoService) Abort(ctx context.Context, repo string) error {
 }
 
 func (s *RepoService) UndoMove(ctx context.Context, repo, before, after string) error {
-	return s.do(repo, func(r *git.Repo) error { return r.UndoMove(ctx, before, after) })
+	return s.doStep(ctx, repo, "other", "Undid a merge, rebase or pull", func(r *git.Repo) error { return r.UndoMove(ctx, before, after) })
 }
 
 func (s *RepoService) Rewritten(ctx context.Context, repo string) (*git.Rewrite, error) {

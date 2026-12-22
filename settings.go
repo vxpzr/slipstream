@@ -17,6 +17,7 @@ type Settings struct {
 	Ligatures   bool              `json:"ligatures"` // join symbols such as =>
 	ReopenLast  bool              `json:"reopenLast"`
 	AutoUpdate  bool              `json:"autoUpdate"`
+	CheckCommit bool              `json:"checkCommit"` // look for secrets and large files first
 	AutoFetch   int               `json:"autoFetch"`   // minutes, 0 for never
 	MergeMethod string            `json:"mergeMethod"` // repo, merge, squash or rebase
 	Keys        map[string]string `json:"keys"`        // changed shortcuts only; empty means none
@@ -25,7 +26,7 @@ type Settings struct {
 func loadSettings() Settings {
 	s := Settings{
 		Theme: "system", Motion: "system", CodeSize: 12, TabSize: 4, Ligatures: true,
-		ReopenLast: true, AutoUpdate: true, MergeMethod: "repo",
+		ReopenLast: true, AutoUpdate: true, CheckCommit: true, MergeMethod: "repo",
 	}
 	if data, err := os.ReadFile(configFile("settings.json")); err == nil {
 		saved := s
