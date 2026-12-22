@@ -102,7 +102,7 @@ Start-Sleep 4
 Confirm-That 'waits to be told before it restarts' (-not $old.HasExited)
 Save-Picture (Join-Path $Pictures 'update-ready.png')
 Push-Button 'Slipstream' 'Restart to update'
-Confirm-That 'restarts into the new version' ((Read-Window 'Slipstream' 'Updated to version') -match 'Updated to version')
+Confirm-That 'restarts into the new version' ((Read-Window 'Slipstream' 'is now version') -match 'is now version')
 Save-Picture (Join-Path $Pictures 'updated.png')
 Confirm-That 'closes the older copy' $old.HasExited
 Confirm-That 'has the new version in place' ((Get-FileHash $exe).Hash -eq $current)

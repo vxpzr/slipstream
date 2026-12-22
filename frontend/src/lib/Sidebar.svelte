@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Clipboard } from '@wailsio/runtime'
   import { flip } from 'svelte/animate'
-  import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
-  import { place, type MenuItem } from './menu'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { folderName, place, type MenuItem } from './menu'
   import AccountButton from './AccountButton.svelte'
   import UpdateButton from './UpdateButton.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -14,7 +14,7 @@
   import { store, type RepoInfo, type View } from './store.svelte'
   import { isMac } from './WindowControls.svelte'
 
-  const nav: { view: View; label: string }[] = [
+  const nav: { view: Exclude<View, 'changelog'>; label: string }[] = [
     { view: 'inbox', label: 'Inbox' },
     { view: 'changes', label: 'Changes' },
     { view: 'history', label: 'History' },
@@ -25,7 +25,6 @@
   const changed = $derived(new Set(store.files().map((f) => f.path)).size)
   let menu = $state.raw<{ repo: RepoInfo; x: number; y: number } | null>(null)
   let page = $state('')
-  const folderName = isMac ? 'Finder' : 'File Explorer'
 
   $effect(() => {
     const repo = menu?.repo
@@ -36,8 +35,10 @@
   function items(repo: RepoInfo): MenuItem[] {
     return [
       { icon: 'repo', label: 'Open', disabled: repo.path === store.repo?.path, run: () => void store.openRepo(repo.path) },
-      { icon: 'folder', label: `Show in ${folderName}`, run: () => void api.ShowFolder(repo.path).catch((e) => store.fail(e)) },
-      { icon: 'external', label: 'View on GitHub', disabled: !page, run: () => void PullService.OpenLink(page).catch((e) => store.fail(e)) },
+      { icon: 'folder', label: `Show in ${folderName}`, run: () => store.showFolder(repo) },
+      { icon: 'edit', label: `Open in ${store.editor || 'a code editor'}`, disabled: !store.editor, run: () => store.openIn(false, '', repo) },
+      { icon: 'terminal', label: 'Open in a terminal', run: () => store.openIn(true, '', repo) },
+      { icon: 'external', label: 'View on GitHub', disabled: !page, run: () => store.browse(page) },
       { icon: 'copy', label: 'Copy path', run: () => void Clipboard.SetText(repo.path).then(() => store.toast('Copied the path'), (e) => store.fail(e)) },
       { icon: 'close', label: 'Remove', apart: true, disabled: !store.canForget(repo), run: () => void store.forget(repo) },
     ]

@@ -2,8 +2,9 @@ import { Clipboard } from '@wailsio/runtime'
 import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { BranchInfo } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 import { hunt } from './hunt.svelte'
-import type { MenuItem } from './menu'
-import { store, type Branch, type Commit } from './store.svelte'
+import { folderName, type MenuItem } from './menu'
+import { store, type Branch, type Commit, type File, type Group } from './store.svelte'
+import { tidy } from './tidy.svelte'
 
 /** What a small window is open to ask. */
 export type Ask =
@@ -11,6 +12,7 @@ export type Ask =
   | { kind: 'rename'; branch: string }
   | { kind: 'delete'; branch: string; info: BranchInfo }
 
+const when = (on: boolean, ...items: MenuItem[]) => (on ? items : [])
 const tagsOf = (c: Commit) => (c.refs ?? []).filter((r) => r.startsWith('tag: ')).map((r) => r.slice(5))
 const copy = (text: string, said: string) => void Clipboard.SetText(text).then(() => store.toast(said), (e) => store.fail(e))
 
@@ -49,19 +51,53 @@ class Work {
     const here = this.here.has(c.hash)
     const others = store.branches.some((b) => !b.remote && !b.current)
     const plain = c.parents?.length === 1
+    // The first commit, a merge or one that is pushed stays.
+    const last = idle && plain && c.hash === store.status?.head && (!store.status.upstream || store.status.ahead > 0)
     return [
+      ...when(last, { icon: 'undo', label: 'Undo this commit', run: () => void store.undoCommit(store.repo!, c.hash, c.subject, c.body) }),
       here ? { icon: 'undo', label: 'Revert this commit', disabled: !idle, run: () => void this.revert(c) }
         : { icon: 'copy', label: `Copy to ${branch || 'this branch'}`, disabled: !idle || !plain, run: () => void this.copyHere(c) },
       { icon: 'copy', label: 'Copy to another branch…', disabled: !others || !plain, run: () => (this.asking = { kind: 'copy', commit: c }) },
       { icon: 'branch', label: 'New branch from here…', disabled: !!store.status?.operation, run: () => (this.asking = { kind: 'branch', commit: c }) },
       { icon: 'search', label: 'Find what broke it since…', disabled: !hunt.canStart || c.hash === store.status?.head || (!here && store.commits.some((o) => o.hash === c.hash)), run: () => hunt.ask(c) },
+      { icon: 'grip', label: 'Reword, combine or move…', disabled: !here || !idle, run: () => void this.tidyUp(c) },
       { icon: 'tag', label: 'Add a tag…', run: () => (this.asking = { kind: 'tag', commit: c }) },
       ...tagsOf(c).flatMap((t): MenuItem[] => [
         { icon: 'push', label: `Push tag ${t}`, disabled: !store.status?.hasRemote, run: () => void this.pushTag(t) },
         { icon: 'close', label: `Delete tag ${t}`, run: () => void this.deleteTag(t) },
       ]),
       { icon: 'copy', label: 'Copy commit ID', apart: true, run: () => copy(c.hash, 'Copied the commit ID') },
-      { icon: 'external', label: 'View on GitHub', disabled: !page, run: () => void PullService.OpenLink(`${page}/commit/${c.hash}`).catch((e) => store.fail(e)) },
+      { icon: 'external', label: 'View on GitHub', disabled: !page, run: () => store.browse(`${page}/commit/${c.hash}`) },
+    ]
+  }
+
+  fileMenu(f: File & { group: Group }): MenuItem[] {
+    const { path, group, kind } = f
+    const inside = path.endsWith('/') // a repository inside this one
+    const name = path.slice(path.lastIndexOf('/', path.length - 2) + 1)
+    const dot = name.lastIndexOf('.')
+    const folder = path.slice(0, path.length - name.length)
+    const there = kind !== 'deleted'
+    const ignore = kind !== 'deleted' && group !== 'conflicted' && name !== '.gitignore'
+    const fresh = kind === 'untracked' || kind === 'added'
+    const loose = ignore && kind === 'untracked'
+    return [
+      group === 'staged' ? { icon: 'close', label: 'Unstage', run: () => void store.setStaged([f], false) }
+        : { icon: 'check', label: group === 'conflicted' ? 'Mark as resolved' : 'Stage', run: () => void store.setStaged([f], true) },
+      ...when(group === 'unstaged' && !inside, { icon: 'undo', label: 'Discard changes', run: () => void store.discard([f]) }),
+      ...when(ignore, { icon: 'hide', label: fresh ? `Ignore ${name}` : 'Stop tracking and ignore', apart: true, run: () => void store.ignore([path]) }),
+      ...when(loose && dot > 0 && !inside, { icon: 'hide', label: `Ignore all ${name.slice(dot)} files`, run: () => void store.ignore([path], 'kind') }),
+      ...when(loose && !!folder, { icon: 'hide', label: `Ignore the folder ${folder}`, run: () => void store.ignore([path], 'folder') }),
+      ...this.placeMenu(path, there, true),
+    ]
+  }
+
+  /** Ways to get to a file outside Slipstream. */
+  placeMenu(path: string, there = true, apart = false): MenuItem[] {
+    return [
+      { icon: 'edit', label: `Open in ${store.editor || 'a code editor'}`, apart, disabled: !store.editor || !there, run: () => store.openIn(false, path) },
+      { icon: 'folder', label: `Show in ${folderName}`, disabled: !there, run: () => void api.ShowFile(store.repo!.path, path).catch((e) => store.fail(e)) },
+      { icon: 'copy', label: 'Copy path', run: () => copy(path, 'Copied the path') },
     ]
   }
 
@@ -70,11 +106,19 @@ class Work {
     return [
       { icon: 'branch', label: 'Switch to it', disabled: b.current || busy, run: () => void store.switchBranch(b) },
       { icon: 'copy', label: 'Copy its name', run: () => copy(b.name, 'Copied the name') },
-      ...(b.remote ? [] : [
+      ...when(!b.remote,
         { icon: 'edit', label: 'Rename…', disabled: busy, run: () => (this.asking = { kind: 'rename', branch: b.name }) },
-        { icon: 'close', label: 'Delete…', apart: true, disabled: b.current || busy, run: () => void this.askDelete(b.name) },
-      ] satisfies MenuItem[]),
+        { icon: 'close', label: 'Delete…', apart: true, disabled: b.current || busy, run: () => void this.askDelete(b.name) }),
     ]
+  }
+
+  /** Opens a commit in Tidy, which only has those that aren't pushed yet. */
+  async tidyUp(c: Commit) {
+    await tidy.load()
+    const group = tidy.groups.find((g) => g.commits.some((o) => o.hash === c.hash))
+    if (!group) return store.toast('That commit is already pushed, so it can’t be changed. You can revert it instead.', { label: 'Revert', run: () => void this.revert(c) })
+    tidy.picked = group.id
+    store.tab = 'tidy'
   }
 
   revert(c: Commit) {

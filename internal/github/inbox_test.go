@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vxpzr/slipstream/internal/git"
 )
 
 const inboxReply = `{"data":{"reviews":{"issueCount":1,"nodes":[{"number":7,"title":"Look","state":"OPEN","mergeable":"CONFLICTING","repository":{"name":"app","owner":{"login":"them"}}},{}]},"mine":{"issueCount":0,"nodes":[]}}}`
@@ -87,5 +89,41 @@ func TestMarkRead(t *testing.T) {
 	}
 	if c.MarkRead(t.Context(), []string{"../../user"}) == nil || c.MarkAllRead(t.Context(), time.Time{}) == nil || len(got) != 4 {
 		t.Error("sent something it should not have")
+	}
+}
+
+func TestPages(t *testing.T) {
+	replies := map[string]string{
+		"issueOrPullRequest": `{"data":{"repository":{"issueOrPullRequest":{"__typename":"Issue","title":"Bug","state":"CLOSED","url":"u","bodyHTML":"<p>x</p>","author":null,"comments":{"totalCount":3,"nodes":[{"bodyHTML":"<p>y</p>","author":{"login":"them"}}]}}}}}`,
+		"release(":           `{"data":{"repository":{"release":{"name":"","tagName":"v2","descriptionHTML":"<p>notes</p>","createdAt":"2026-01-02T00:00:00Z","publishedAt":null}}}}`,
+	}
+	c := signedIn(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/them/app/releases/5" {
+			fmt.Fprint(w, `{"tag_name":"v2"}`)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		for part, reply := range replies {
+			if strings.Contains(string(body), part) {
+				fmt.Fprint(w, reply)
+			}
+		}
+	})
+	repo := git.Slug{Owner: "them", Name: "app"}
+	p, err := c.Issue(t.Context(), repo, 9)
+	if err != nil || p.State != "closed" || !p.Partial || len(p.Events) != 1 || p.Events[0].Author.Login != "them" {
+		t.Errorf("%+v %v", p, err)
+	}
+	p, err = c.Release(t.Context(), repo, "", 5)
+	if err != nil || p.Title != "v2" || p.Body != "<p>notes</p>" || p.Created.Year() != 2026 {
+		t.Errorf("%+v %v", p, err)
+	}
+	replies["issueOrPullRequest"] = `{"data":{"repository":{"issueOrPullRequest":{"__typename":"PullRequest"}}}}`
+	if p, err = c.Issue(t.Context(), repo, 9); err != nil || !p.Pull {
+		t.Errorf("%+v %v", p, err)
+	}
+	replies["issueOrPullRequest"] = `{"data":{"repository":{"issueOrPullRequest":null}}}`
+	if _, err = c.Issue(t.Context(), repo, 9); err == nil {
+		t.Error("a missing issue was found")
 	}
 }

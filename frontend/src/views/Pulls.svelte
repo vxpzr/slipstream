@@ -32,7 +32,9 @@
         <button class="btn first" onclick={() => (store.signingIn = true)}>Sign in to GitHub</button>
       </div>
     {:else if s === 'elsewhere'}
-      <div class="empty"><strong>This repository isn't on GitHub</strong>Pull requests show up here once it has a remote on github.com.</div>
+      <div class="empty"><strong>This repository isn't on GitHub</strong>Pull requests show up here once it is.
+        {#if store.status && !store.status.hasRemote}<button class="btn first" onclick={() => (store.publishing = true)}>Publish to GitHub</button>{/if}
+      </div>
     {:else if s === 'list'}
       <div class="view">
         <section class="side">

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { PullService } from '../../bindings/github.com/vxpzr/slipstream'
+  import { slide } from 'svelte/transition'
   import Icon, { type IconName } from '../lib/Icon.svelte'
+  import { follow, opensHere } from '../lib/links'
   import MotionList from '../lib/MotionList.svelte'
+  import PageView from '../lib/PageView.svelte'
   import PullView from '../lib/PullView.svelte'
   import Swap from '../lib/Swap.svelte'
   import { inbox, type InboxPull, type Notice } from '../lib/inbox.svelte'
-  import { appear } from '../lib/motion'
+  import { MOVE, appear, ms } from '../lib/motion'
   import { store } from '../lib/store.svelte'
   import { ago } from '../lib/time'
 
@@ -41,10 +43,11 @@
     subscribed: "You're watching this", manual: "You're following this", security_alert: 'Security alert', approval_requested: 'Waiting for your approval',
     invitation: 'You accepted an invitation',
   }
-  const icons: Record<string, IconName> = { PullRequest: 'pulls', CheckSuite: 'fetch', WorkflowRun: 'fetch', Commit: 'history' }
+  const icons: Record<string, IconName> = { PullRequest: 'pulls', CheckSuite: 'builds', WorkflowRun: 'builds', Commit: 'history', Release: 'tag' }
 
   function open(n: Notice) {
-    PullService.OpenLink(n.url).then(() => inbox.markRead(n, false), (e) => store.fail(e))
+    follow(n.url)
+    void inbox.markRead(n, false)
   }
 </script>
 
@@ -112,22 +115,26 @@
           </div>
         </section>
         <section class="detail">
+          {#if inbox.trail.length}<div class="trail" transition:slide={{ duration: ms(MOVE) }}><button onclick={() => inbox.back()}><Icon name="chevron" size={14} />Back</button></div>{/if}
+          <div class="shown">
           <Swap value={inbox.shown} id={(v) => v?.id ?? ''} duration={140}>
             {#snippet children(v)}
               {#if v && 'pulls' in v}<PullView pulls={v.pulls} number={v.number} repo />
+              {:else if v && 'page' in v}<PageView of={v.page} notice={v.notice} />
               {:else if v}
                 {const n = $derived(v.notice)}
                 <div class="empty">
                   <strong>{n.title}</strong>
                   {n.repo.owner}/{n.repo.name}{n.number ? ` #${n.number}` : ''}. {reasons[n.reason] ?? 'Notification'}, {ago(String(n.updated))}.
                   <div class="acts">
-                    <button class="btn primary" onclick={() => open(n)}>Open on GitHub</button>
+                    <button class="btn primary" onclick={() => open(n)}>{!opensHere(n.url) ? 'Open on GitHub' : n.type === 'Commit' ? 'Show the commit' : 'Show builds'}</button>
                     <button class="btn" disabled={inbox.isRead(n)} onclick={() => inbox.markRead(n)}>Mark as read</button>
                   </div>
                 </div>
               {/if}
             {/snippet}
           </Swap>
+          </div>
         </section>
       </div>
     {/if}
@@ -146,7 +153,12 @@
   .problem { flex: none; margin: 0 12px 8px; padding: 8px 11px; border-radius: 8px; color: var(--warn); background: color-mix(in srgb, var(--warn), transparent 88%); overflow-wrap: anywhere; }
   .list { position: relative; flex: 1; min-height: 0; }
   .over { position: absolute; inset: 0; }
-  .detail { flex: 1; min-width: 0; }
+  .detail { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .shown { flex: 1; min-height: 0; }
+  .trail { flex: none; padding: 8px 12px 0; }
+  .trail button { height: 28px; padding: 0 10px 0 6px; display: flex; align-items: center; gap: 4px; border-radius: 7px; color: var(--muted); transition: background var(--quick), color var(--quick); }
+  .trail button:hover { background: var(--accent-soft); color: var(--text); }
+  .trail :global(svg) { transform: rotate(90deg); }
   .head { height: 100%; padding: 6px 16px 0; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
   .head .muted { font-weight: 400; margin-left: 4px; }
   .head button { color: var(--muted); font-weight: 400; transition: color var(--quick); }

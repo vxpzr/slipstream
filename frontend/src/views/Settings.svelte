@@ -12,6 +12,7 @@
   import Dialog from '../lib/Dialog.svelte'
   import DiffView from '../lib/DiffView.svelte'
   import Progress from '../lib/Progress.svelte'
+  import Switch from '../lib/Switch.svelte'
   import Swap from '../lib/Swap.svelte'
   import Tabs from '../lib/Tabs.svelte'
   import { chord, commands, keys } from '../lib/keys.svelte'
@@ -78,10 +79,6 @@
   }
 </script>
 
-{#snippet toggle(label: string, on: boolean, change: (on: boolean) => void)}
-  <button class={['switch', { on }]} role="switch" aria-checked={on} aria-label={label} onclick={() => change(!on)}><span></span></button>
-{/snippet}
-
 <div class="view">
   <nav aria-label="Settings">
     <h1>Settings</h1>
@@ -104,7 +101,7 @@
             </div>
             <div class="row">
               <div><strong>Reduce motion</strong><p>Turns animations off. This is always on if your computer asks for it.</p></div>
-              {@render toggle('Reduce motion', v.motion === 'reduced', (on) => settings.set({ motion: on ? 'reduced' : 'system' }))}
+              <Switch label="Reduce motion" on={v.motion === 'reduced'} onchange={(on) => settings.set({ motion: on ? 'reduced' : 'system' })} />
             </div>
             <div class="row">
               <div><strong>Code size</strong></div>
@@ -118,17 +115,17 @@
             </div>
             <div class="row">
               <div><strong>Join code symbols</strong><p>Draws pairs such as =&gt; and !== as one sign. Turn it off to see exactly what was typed.</p></div>
-              {@render toggle('Join code symbols', v.ligatures, (ligatures) => settings.set({ ligatures }))}
+              <Switch label="Join code symbols" on={v.ligatures} onchange={(ligatures) => settings.set({ ligatures })} />
             </div>
             <div class="sample" style:height="{settings.lineHeight * 5 + 38}px"><DiffView diff={sample} path="sample.js" /></div>
           {:else if s === 'general'}
             <div class="row">
               <div><strong>Open the last repository at launch</strong></div>
-              {@render toggle('Open the last repository at launch', v.reopenLast, (reopenLast) => settings.set({ reopenLast }))}
+              <Switch label="Open the last repository at launch" on={v.reopenLast} onchange={(reopenLast) => settings.set({ reopenLast })} />
             </div>
             <div class="row">
               <div><strong>Check commits for secrets</strong><p>Asks before you commit something that looks like a password or key, or a file too large for GitHub. Nothing leaves your computer.</p></div>
-              {@render toggle('Check commits for secrets', v.checkCommit, (checkCommit) => settings.set({ checkCommit }))}
+              <Switch label="Check commits for secrets" on={v.checkCommit} onchange={(checkCommit) => settings.set({ checkCommit })} />
             </div>
             <div class="row">
               <div><strong>Fetch in the background</strong><p>Checks the open repository for new commits. It never changes your files.</p></div>
@@ -168,7 +165,8 @@
           {:else if s === 'about'}
             <div class="row">
               <div><strong>Slipstream {about.version}</strong><p>Free and open source, under the MIT licence.</p></div>
-              <button class="btn" onclick={() => PullService.OpenLink('https://github.com/vxpzr/slipstream').catch((e) => store.fail(e))}>View on GitHub</button>
+              <div class="pair"><button class="btn" onclick={() => updates.changelog()}>Changelog</button>
+                <button class="btn" onclick={() => store.browse('https://github.com/vxpzr/slipstream')}>View on GitHub</button></div>
             </div>
             <div class="row">
               <div class="updates"><strong>Updates</strong><p>{updates.words}</p>
@@ -177,16 +175,17 @@
                 {/if}
               </div>
               {#if updates.state.step === 'ready'}
-                <button class="btn primary" disabled={!updates.canRestart} onclick={() => updates.restart()}>Restart now</button>
+                <div class="pair"><button class="btn" onclick={() => updates.changelog()}>See what's new</button>
+                  <button class="btn primary" disabled={!updates.canRestart} onclick={() => updates.restart()}>Restart now</button></div>
               {:else if updates.state.step === 'available'}
-                <button class="btn" onclick={() => updates.notes()}>See it on GitHub</button>
+                <button class="btn" onclick={() => updates.changelog()}>See what's new</button>
               {:else}
                 <button class="btn" disabled={updates.busy} onclick={() => updates.check()}>Check for updates</button>
               {/if}
             </div>
             <div class="row">
               <div><strong>{about.updates ? 'Update automatically' : 'Look for updates'}</strong><p>Checks GitHub each time Slipstream opens{about.updates ? ', and installs new versions' : ''}.</p></div>
-              {@render toggle(about.updates ? 'Update automatically' : 'Look for updates', v.autoUpdate, (autoUpdate) => settings.set({ autoUpdate }))}
+              <Switch label={about.updates ? 'Update automatically' : 'Look for updates'} on={v.autoUpdate} onchange={(autoUpdate) => settings.set({ autoUpdate })} />
             </div>
             {#if about.installed}
               <div class="row">
@@ -202,7 +201,7 @@
             </div>
             <div class="row">
               <div><strong>Access to your account</strong><p>Signing out removes the sign-in from this computer. To withdraw Slipstream's access completely, do it on GitHub.</p></div>
-              <button class="btn" onclick={() => PullService.OpenLink('https://github.com/settings/applications').catch((e) => store.fail(e))}>Manage on GitHub</button>
+              <button class="btn" onclick={() => store.browse('https://github.com/settings/applications')}>Manage on GitHub</button>
             </div>
           {:else}
             <div class="row">
@@ -227,6 +226,7 @@
 {/if}
 
 <style>
+  .pair { display: flex; gap: 8px; }
   .view { height: 100%; display: flex; }
   nav { flex: none; width: 200px; padding: 16px 8px; border-right: 1px solid var(--line); }
   h1 { margin: 0 11px 14px; font-size: 16px; font-weight: 600; }
@@ -241,11 +241,6 @@
   .row > :global(:last-child) { flex: none; }
   strong { font-weight: 500; }
   p { margin: 2px 0 0; color: var(--muted); }
-  .switch { width: 38px; height: 22px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--text), transparent 80%); transition: background var(--move); }
-  .switch span { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform var(--move) var(--ease), background var(--move); }
-  .switch.on { background: var(--accent); }
-  .switch.on span { transform: translateX(16px); background: var(--on-accent); }
-  .switch:focus-visible { outline-offset: 2px; }
   .sample { margin-top: 20px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .intro { padding: 14px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
   h2 { margin: 24px 0 6px; font-size: 13px; font-weight: 600; }

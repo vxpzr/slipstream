@@ -14,6 +14,7 @@
   import Swap from './Swap.svelte'
   import Tabs from './Tabs.svelte'
   import { MOVE, appear, ms } from './motion'
+  import { follow, opensHere } from './links'
   import type { Pulls } from './pulls.svelte'
   import { store } from './store.svelte'
   import { ago } from './time'
@@ -54,8 +55,6 @@
     const parts = (['failed', 'running', 'passed', 'skipped'] as const).filter((s) => count(s)).map((s) => `${count(s)} ${s}`)
     return parts.length ? `Checks: ${parts.join(', ')}` : ''
   })
-
-  const open = (url: string) => PullService.OpenLink(url).catch((e) => store.fail(e))
 
   const notes = $derived.by(() => {
     if (!file || !detail) return undefined
@@ -104,7 +103,7 @@
         <h1>{pull.title} <span class="muted">#{pull.number}</span></h1>
         {#if detail}
           <div class="actions">
-            <button class="btn only" aria-label="Open on GitHub" title="Open on GitHub" onclick={() => open(detail.url)}><Icon name="external" /></button>
+            <button class="btn only" aria-label="Open on GitHub" title="Open on GitHub" onclick={() => store.browse(detail.url)}><Icon name="external" /></button>
             {#if live && (!pulls.visiting || pulls.local)}
               <button class="btn" in:appear title="Switch your files to this branch" disabled={pulls.switching} onclick={() => pulls.checkout(number)}><Icon name="branch" />{pulls.switching ? 'Switching' : 'Switch to branch'}</button>
             {/if}
@@ -166,7 +165,7 @@
                     {#if showChecks}
                       <div class="runs" transition:slide={{ duration: ms(MOVE) }}>
                         {#each detail.checkRuns ?? [] as c, i (i)}
-                          <button class="run" disabled={!c.url} title={c.url ? 'Open in your browser' : ''} onclick={() => open(c.url)}>
+                          <button class="run" disabled={!c.url} title={!c.url ? '' : opensHere(c.url) ? 'Show this build' : 'Open in your browser'} onclick={() => follow(c.url)}>
                             <span class="mark {c.state}"></span><span class="truncate">{c.name}</span><span class="muted outcome">{c.state}</span>
                           </button>
                         {/each}
@@ -200,7 +199,8 @@
       </Swap>
     </div>
   </div>
-{/if}
+{:else if error}{@render failed()}
+{:else}<div class="empty waiting" role="status">Loading the pull request</div>{/if}
 
 <style>
   .view { height: 100%; display: flex; flex-direction: column; }

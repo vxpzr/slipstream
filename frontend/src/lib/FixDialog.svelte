@@ -69,7 +69,7 @@
   {/if}
   {#if problem}<p class="problem" role="alert" transition:slide={{ duration: ms(MOVE) }}>{problem}</p>{/if}
   <div class="acts">
-    {#if fix.link}<button class="btn link" onclick={() => PullService.OpenLink(fix.link).catch((e) => store.fail(e))}>{fix.page}</button>{/if}
+    {#if fix.link}<button class="btn link" onclick={() => store.browse(fix.link)}>{fix.page}</button>{/if}
     {#if !fix.identity}<button class={['btn', { primary: !fix.run || step === 'started' }]} disabled={step === 'running'} onclick={again}>Try again</button>{/if}
     {#if fix.run && step !== 'started'}<button class="btn primary" disabled={!ready} onclick={run}>{fix.label}</button>{/if}
   </div>

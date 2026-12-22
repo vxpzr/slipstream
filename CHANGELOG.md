@@ -4,27 +4,46 @@ What changed in each version of Slipstream, newest first.
 
 ## 0.1.2 (not released yet)
 
-- **Let Claude and other AI apps help.** They can connect to Slipstream to read your changes, history and builds, and to commit, merge, resolve conflicts, tidy commits, push, handle pull requests and run failed builds again. It's off until you turn it on in **Settings** > **AI apps**. That one click adds Slipstream to Claude Code, Claude Desktop, Cursor and VS Code, and it opens by itself when they need it. Slipstream asks you before anything changes.
-- **Find what broke it.** Tell Slipstream when things still worked, and it finds the commit that caused the problem. It takes you to a commit half way, you say whether it works there, and each answer rules out half of what's left. You can take back a wrong answer, and revert the culprit at the end.
-- **Search your history.** Press `Ctrl` `F` (`⌘` `F` on a Mac) to find commits on any branch by message, person, file name or commit ID, or by the code they added or removed. It opens the right file and marks the line.
-- **See what changed in a picture.** Images show before and after, side by side, with a slider, or by fading between them. It works with Git LFS too.
-- **Start new repositories and publish them.** Make a new one, or turn a folder you already have into one. Then **Publish** puts it on GitHub, private unless you say otherwise.
-- **Problems it can fix for you.** If Git is missing, doesn't know your name, or needs Apple's Xcode licence accepted, Slipstream explains it and offers to run the command. You can copy it and run it yourself instead.
-- **A branch graph.** History draws your branches as coloured lines, so you can see where they split and joined. A button beside the tabs shows every branch, or only yours.
-- **Tidy commits by dragging.** The new **Tidy** tab in History lets you reorder, combine and rename commits you haven't pushed. It checks that everything still fits before it changes anything, so you never end up half way.
-- **Watch your builds.** The new **Builds** page shows how GitHub Actions is going, opens the part of the log that went wrong, and can run failed jobs again. A dot in the sidebar shows how your branch is doing, and you're told when a build finishes.
-- **See who changed each line.** Click the clock button above a file's changes, then go back through time one commit at a time.
-- **More to do with commits and branches.** Right-click a commit to revert it, copy it to another branch, start a branch from it or tag it. Right-click a branch to rename or delete it.
-- **Undo almost anything.** The new **Timeline** in History lists your commits, merges, rebases, pulls and branch changes, even ones made in a terminal. Pick one to go back to before it. Deleted branches, discarded changes and deleted stashes can come back too, and your uncommitted work is never overwritten.
-- **A check for secrets and huge files.** Slipstream asks before you commit something that looks like a password or key, a file such as `.env`, or a file too big for GitHub. The check happens on your computer, and you can turn it off in Settings.
-- **Move the window from more places.** You can now drag it by the top edge while a dialog or the command search is open, on the start screen, and with long branch names. The empty part of the sidebar works too.
-- **Updates wait for you.** Slipstream used to restart by itself if an update arrived before you had started working. Now it gets the update ready, shows a **Restart to update** button, and restarts only when you click it.
-- If you close Slipstream instead, the update is there the next time you open it, and it tells you so.
+### Added
 
-## 0.1.1
+- Let Claude and other AI apps work with your repositories. You choose which apps, and approve every change they make.
+- Find the commit that broke something, step by step.
+- Search the history of every branch by message, person, file or code.
+- Compare images side by side, with a slider or by fading.
+- Create repositories and publish them to GitHub.
+- See your branches as coloured lines in **History**.
+- Reorder, combine, separate and rename commits you haven't pushed, in **History** > **Tidy**.
+- Undo merges, rebases, deleted branches and more from **History** > **Timeline**.
+- Watch GitHub Actions, read logs and run failed jobs again on the **Builds** page.
+- See who last changed each line, and go back through time.
+- Revert, copy or tag a commit, or start a branch from it, by right-clicking it.
+- Rename or delete a branch by right-clicking it.
+- Get a warning before you commit a password, a key or a file too big for GitHub.
+- Add files to `.gitignore` from that warning, or by right-clicking them.
+- Open files and repositories in your code editor, and repositories in a terminal.
+- Read issues and releases from your inbox, and reply to issues.
+- Get help when Git is missing or not set up. Slipstream can run the fix for you.
+- Read this changelog in the app. It opens after every update.
 
-- **Automatic updates on a Mac.** The app has to be in your Applications folder.
+### Changed
 
-## 0.1.0
+- Updates wait for you to click **Restart to update**. Slipstream no longer restarts by itself.
+- If nothing is staged, the commit button commits every changed file.
+- Links to pull requests, issues, commits and builds open in Slipstream when they can.
+
+### Fixed
+
+- The window can be moved by its top edge while a dialog is open and on the start screen.
+- A pull request that can't be loaded now says why, instead of showing an empty page.
+
+## 0.1.1 - 2026-12-22
+
+### Added
+
+- Automatic updates on a Mac, if the app is in your Applications folder.
+
+## 0.1.0 - 2026-12-22
+
+### Added
 
 - The first release, for Windows and for Macs with Apple Silicon.

@@ -9,7 +9,7 @@ import { settings } from './settings.svelte'
 import { updates } from './updates.svelte'
 
 export type { Branch, Commit, Conflict, Diff, DiffLine, File, RepoInfo, Return, Stash, Status, Step }
-export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'builds' | 'settings'
+export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'builds' | 'settings' | 'changelog'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
 export type Side = 'ours' | 'theirs'
@@ -65,6 +65,8 @@ class Store {
   guard = $state.raw<Finding[] | null>(null)
   /** Something outside Slipstream that a command can put right. */
   fixing = $state.raw<Fix | null>(null)
+  /** The code editor on this computer, if there is one. */
+  editor = $state('')
 
   /** What History shows. */
   tab = $state<'commits' | 'timeline' | 'tidy'>('commits')
@@ -109,8 +111,9 @@ class Store {
     } catch (e) {
       this.#notOpened(e)
     }
-    await updates.start()
+    void api.Editor().then((name) => (this.editor = name), (e) => console.warn(e))
     this.recents = (await api.Recents().catch(() => [])) ?? []
+    await updates.start() // it looks at the list to tell an update from a first start
     this.ready = true
     // An unusable Git is only noticed here if there was no repository to open.
     void FixService.Check().then((fix) => { if (fix && !this.fixing) this.fixing = fix }).catch((e) => console.warn(e))
@@ -761,15 +764,20 @@ class Store {
     await this.#loadStashes()
   }
 
-  /** Commits, but asks first if something looks wrong. `checked` is the answer to that. */
+  /** Commits what is staged, or every file if nothing is. It asks first if something looks
+   *  wrong, and `checked` is the answer to that. */
   async commitStaged(checked = false) {
     const repo = this.repo
     this.guard = null
-    if (!repo || this.committing || !this.summary.trim() || !this.status?.staged?.length) return
+    const { summary, body, status: s } = this
+    if (!repo || !s || this.committing || !summary.trim()) return
+    const all = !s.staged?.length && !s.conflicted?.length ? (s.unstaged ?? []) : []
+    if (!s.staged?.length && !all.length) return
     this.committing = true
-    const { summary, body } = this
     try {
+      if (all.length) await this.setStaged(all, true)
       await this.#queue
+      if (repo !== this.repo || !this.status?.staged?.length) return
       if (!checked && settings.values.checkCommit) {
         // Trouble with the check is no reason to refuse a commit.
         const found = await api.CheckStaged(repo.path).catch((e) => void console.warn(e))
@@ -781,7 +789,7 @@ class Store {
       }
       const hash = await api.Commit(repo.path, summary, body)
       if (repo === this.repo) this.summary = this.body = ''
-      this.toast(`Committed “${summary.trim()}”`, { label: 'Undo', run: () => void this.#undo(repo, hash, summary, body) })
+      this.toast(`Committed “${summary.trim()}”`, { label: 'Undo', run: () => void this.undoCommit(repo, hash, summary, body) })
     } catch (e) {
       this.fail(e)
     } finally {
@@ -790,16 +798,57 @@ class Store {
     await this.refresh()
   }
 
+  /** Takes files off the list of what was found, and closes it after the last one. */
+  #settled(paths: string[]) {
+    const left = this.guard?.filter((f) => !paths.includes(f.path)) ?? []
+    this.guard = left.length ? left : null
+  }
+
   /** Unstages what the check found, and leaves the files alone. */
-  async leaveOut() {
-    const paths = new Set(this.guard?.map((f) => f.path))
-    this.guard = null
+  async leaveOut(list: string[]) {
+    const paths = new Set(list)
+    this.#settled(list)
     const files = (this.status?.staged ?? []).filter((f) => paths.has(f.path))
     await this.setStaged(files, false)
     this.toast(files.length === 1 ? 'Left it out of the commit. The file is still here.' : `Left ${files.length} files out of the commit. They are still here.`)
   }
 
-  async #undo(repo: RepoInfo, hash: string, summary: string, body: string) {
+  /** Ignores what the check found. The new .gitignore goes into the same commit. */
+  async ignoreFound(paths: string[]) {
+    this.#settled(paths)
+    const edited = this.status?.unstaged?.some((f) => f.path === '.gitignore')
+    if (!(await this.ignore(paths)) || edited) return // with other edits, the user decides
+    const file = this.status?.unstaged?.find((f) => f.path === '.gitignore')
+    if (file) await this.setStaged([file], true)
+  }
+
+  /** Adds files to .gitignore, or everything like them. */
+  async ignore(paths: string[], what: '' | 'kind' | 'folder' = ''): Promise<boolean> {
+    const from = this.repo
+    const done = (await this.#change((repo) => api.Ignore(repo.path, paths, what)))?.value
+    if (!done || from !== this.repo) return false
+    const [line] = done.lines ?? []
+    const said = paths.length > 1 && !what ? `${paths.length} files` : what && line ? line.replace(/^\//, '') : paths[0]
+    this.toast(`Git now ignores ${said}`, { label: 'Undo', run: () => { if (from === this.repo) void this.#change((repo) => api.UndoIgnore(repo.path, done)) } })
+    return true
+  }
+
+  /** Opens a page in the user's browser. */
+  browse(url: string) {
+    void PullService.OpenLink(url).catch((e) => this.fail(e))
+  }
+
+  showFolder(repo = this.repo) {
+    if (repo) void api.ShowFolder(repo.path).catch((e) => this.fail(e))
+  }
+
+  /** Opens this repository somewhere else, at one of its files if there is one. */
+  openIn(terminal: boolean, file = '', repo = this.repo) {
+    if (repo) void api.OpenIn(repo.path, file, terminal).catch((e) => this.fail(e))
+  }
+
+  /** Takes back the latest commit, and leaves its changes staged. */
+  async undoCommit(repo: RepoInfo, hash: string, summary: string, body: string) {
     try {
       await api.UndoCommit(repo.path, hash)
       if (repo === this.repo && !this.summary && !this.body) {
@@ -816,7 +865,8 @@ class Store {
   // --- History
 
   /** Opens a commit in History, which may not have loaded that far back. */
-  async showCommit(hash: string, path?: string) {
+  /** With the commit's page on GitHub, that is offered when the commit isn't here. */
+  async showCommit(hash: string, path?: string, page = '') {
     const repo = this.repo
     if (!repo) return
     try {
@@ -827,7 +877,7 @@ class Store {
       this.view = 'history'
       await loading
     } catch {
-      if (repo === this.repo) this.toast('That commit isn’t on this computer yet. Fetch, then try again.', undefined, true)
+      if (repo === this.repo) this.toast('That commit isn’t on this computer yet. Fetch, then try again.', page ? { label: 'View on GitHub', run: () => this.browse(page) } : undefined, true)
     }
   }
 
@@ -940,7 +990,7 @@ class Store {
     try {
       const made = await PullService.Publish(repo.path, owner, name, about, hidden)
       const page = `https://github.com/${made?.owner}/${made?.name}`
-      this.toast(`Published to ${made?.owner}/${made?.name}`, { label: 'View on GitHub', run: () => void PullService.OpenLink(page).catch((e) => this.fail(e)) })
+      this.toast(`Published to ${made?.owner}/${made?.name}`, { label: 'View on GitHub', run: () => this.browse(page) })
       this.publishing = false
     } catch (e) {
       problem = message(e)

@@ -1,7 +1,7 @@
 <!--
   Shows text written by other people on GitHub. This window can run Git, so the
   text is never trusted: it is cleaned here as well as by GitHub, loses anything
-  interactive, and its links only ever open in the user's browser.
+  interactive, and its links never open in this window itself.
 -->
 <script lang="ts" module>
   import DOMPurify from 'dompurify'
@@ -46,25 +46,24 @@
 </script>
 
 <script lang="ts">
-  import { PullService } from '../../bindings/github.com/vxpzr/slipstream'
-  import { store } from './store.svelte'
+  import { follow } from './links'
 
   let { html }: { html: string } = $props()
   let root: HTMLDivElement
 
   $effect(() => root.replaceChildren(clean(html)))
 
-  function follow(e: MouseEvent) {
+  function click(e: MouseEvent) {
     const link = (e.target as Element).closest('a')
     if (!link) return
     e.preventDefault()
     const url = webLink(link)
-    if (url && e.button < 2) PullService.OpenLink(url).catch((err) => store.fail(err))
+    if (url && e.button < 2) follow(url, e.button === 1 || e.ctrlKey || e.metaKey)
   }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="prose" bind:this={root} onclick={follow} onauxclick={follow}></div>
+<div class="prose" bind:this={root} onclick={click} onauxclick={click}></div>
 
 <style>
   .prose { line-height: 1.6; overflow-wrap: anywhere; user-select: text; cursor: text; }

@@ -20,6 +20,8 @@ export const commands: Command[] = [
   { id: 'clone', group: 'General', label: 'Clone a repository', standard: 'Mod+Shift+O', run: () => (store.cloning = { open: true, busy: false }) },
   { id: 'new', group: 'General', label: 'New repository', standard: 'Mod+N', run: () => (store.creating = { folder: '' }) },
   { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true); void builds.refresh() } },
+  { id: 'editor', group: 'General', label: 'Open in your code editor', standard: 'Mod+E', when: () => !!store.editor, run: () => store.openIn(false) },
+  { id: 'terminal', group: 'General', label: 'Open in a terminal', standard: 'Mod+T', run: () => store.openIn(true) },
   { id: 'settings', group: 'General', label: 'Settings', standard: 'Mod+Comma', run: show('settings') },
   { id: 'inbox', group: 'Go to', label: 'Inbox', standard: 'Mod+1', run: show('inbox') },
   { id: 'changes', group: 'Go to', label: 'Changes', standard: 'Mod+2', run: show('changes') },

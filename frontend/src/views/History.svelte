@@ -81,7 +81,7 @@
     if (!expanded) scroller?.scrollTo({ top: 0 })
   }
 
-  let menu = $state.raw<{ commit: Commit; x: number; y: number } | null>(null)
+  let menu = $state.raw<{ commit?: Commit; path?: string; x: number; y: number } | null>(null)
   let page = $state('')
   $effect(() => {
     const repo = store.repo
@@ -179,7 +179,10 @@
         <div class="files">
           <MotionList items={files} label="Files in this commit" onselect={(i) => store.selectCommitFile(i.file)}
             selected={store.commitFile && store.commitFiles ? `${store.commitFiles.hash}:${store.commitFile.path}` : null}>
-            {#snippet row({ file })}<div class="file"><FileRow {file} /></div>{/snippet}
+            {#snippet row({ file })}
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <div class="file" oncontextmenu={(e) => { menu = { path: file.path, ...place(e) }; void store.selectCommitFile(file) }}><FileRow {file} /></div>
+            {/snippet}
           </MotionList>
         </div>
         <div class="diff"><DiffPane loaded={store.commitDiff} history={store.commitFile?.kind === 'deleted' ? undefined : store.commit?.hash} find={search.active && search.shown.code ? search.shown.text : ''} empty="This commit changes no files" /></div>
@@ -192,7 +195,7 @@
 </div>
 </div>
 {#if menu}
-  {#key menu}<ContextMenu x={menu.x} y={menu.y} label={menu.commit.subject} items={work.commitMenu(menu.commit, page)} onclose={() => (menu = null)} />{/key}
+  {#key menu}<ContextMenu x={menu.x} y={menu.y} label={menu.commit?.subject ?? menu.path!} items={menu.commit ? work.commitMenu(menu.commit, page) : work.placeMenu(menu.path!)} onclose={() => (menu = null)} />{/key}
 {/if}
 
 <style>

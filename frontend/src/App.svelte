@@ -29,8 +29,10 @@
   import { keys } from './lib/keys.svelte'
   import { pulls, shared } from './lib/pulls.svelte'
   import { store } from './lib/store.svelte'
+  import { updates } from './lib/updates.svelte'
   import { work } from './lib/work.svelte'
   import Builds from './views/Builds.svelte'
+  import Changelog from './views/Changelog.svelte'
   import Changes from './views/Changes.svelte'
   import Inbox from './views/Inbox.svelte'
   import History from './views/History.svelte'
@@ -83,6 +85,7 @@
                   {:else if viewOf(v) === 'pulls'}<Pulls />
                   {:else if viewOf(v) === 'builds'}<Builds />
                   {:else if viewOf(v) === 'settings'}<Settings />
+                  {:else if viewOf(v) === 'changelog'}<Changelog />
                   {:else}<Inbox />
                   {/if}
                 {/snippet}
@@ -91,12 +94,12 @@
           </div>
         </div>
       {:else}
-        <Swap value={store.view === 'settings'} id={String} y={8}>
-          {#snippet children(settings)}
-            {#if settings}
+        <Swap value={store.view} id={(v) => (v === 'settings' || v === 'changelog' ? v : '')} y={8}>
+          {#snippet children(view)}
+            {#if view === 'settings' || view === 'changelog'}
               <div class="alone">
-                <button class={['corner', 'back', { mac: isMac }]} onclick={() => (store.view = 'changes')}><span><Icon name="chevron" /></span>Back</button>
-                <div class="rest"><Settings /></div>
+                <button class={['corner', 'back', { mac: isMac }]} onclick={() => (view === 'changelog' ? updates.leave() : (store.view = 'changes'))}><span><Icon name="chevron" /></span>Back</button>
+                <div class="rest">{#if view === 'settings'}<Settings />{:else}<Changelog />{/if}</div>
               </div>
             {:else}
               <div class="empty">

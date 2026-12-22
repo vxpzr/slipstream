@@ -1,5 +1,6 @@
 <script lang="ts">
   import { slide } from 'svelte/transition'
+  import ContextMenu from '../lib/ContextMenu.svelte'
   import ConflictView from '../lib/ConflictView.svelte'
   import DiffPane from '../lib/DiffPane.svelte'
   import FileRow from '../lib/FileRow.svelte'
@@ -8,6 +9,8 @@
   import StashView from '../lib/StashView.svelte'
   import Swap from '../lib/Swap.svelte'
   import type { Pick } from '../lib/DiffView.svelte'
+  import { folderName, place } from '../lib/menu'
+  import { work } from '../lib/work.svelte'
   import { keys } from '../lib/keys.svelte'
   import { MOVE, appear, ms } from '../lib/motion'
   import { ago } from '../lib/time'
@@ -40,6 +43,13 @@
   })
   const selected = $derived(store.stash ? `s:${store.stash.hash}` : items.find((i) => i.file?.path === store.selected?.path && i.group === store.selected?.group)?.key ?? null)
 
+  let menu = $state.raw<{ file: File & { group: Group }; x: number; y: number } | null>(null)
+
+  function openMenu(e: MouseEvent, i: Item) {
+    menu = { file: { ...i.file!, group: i.group! }, ...place(e) }
+    store.select({ path: i.file!.path, group: i.group! })
+  }
+
   const toggle = (i: Item) => i.file && store.setStaged([i.file], i.group !== 'staged')
   // Picked lines belong to one exact version of a diff, so a new one starts afresh.
   let choice = $state.raw<{ tag: string; picked: ReadonlySet<number> }>({ tag: '', picked: new Set() })
@@ -57,10 +67,13 @@
   })
   /** Whether the open file has a history to look at. */
   const tracked = $derived(all.some((f) => f.path === store.selected?.path && f.group === store.selected.group && !['untracked', 'added', 'deleted'].includes(f.kind)))
+  /** Without anything staged, a commit takes every file. */
+  const loose = $derived(store.status?.conflicted?.length ? 0 : (store.status?.unstaged?.length ?? 0))
   const hint = $derived(
     store.committing ? 'Committing…'
       : staged.length ? `Commit ${staged.length} ${staged.length === 1 ? 'file' : 'files'} to ${store.status?.branch || 'HEAD'}`
-        : 'Stage files to commit',
+        : !loose ? 'Nothing to commit'
+          : `Commit ${loose === 1 ? '1 file' : `all ${loose} files`} to ${store.status?.branch || 'HEAD'}`,
   )
 </script>
 
@@ -68,7 +81,11 @@
   <section class="side">
     <div class="list">
       {#if all.length === 0}
-        <div class="empty clean" transition:appear><strong>All clear</strong>Your files match the last commit.</div>
+        <div class="empty clean" transition:appear>{#if store.status?.head}<strong>All clear</strong>Your files match the last commit.{:else}<strong>Nothing here yet</strong>Files you add to the folder show up here.{/if}
+          <div class="ways">
+            {#if store.editor}<button class="btn" onclick={() => store.openIn(false)}>Open in {store.editor}</button>{/if}
+            <button class="btn" onclick={() => store.showFolder()}>Show in {folderName}</button>
+          </div></div>
       {/if}
       <MotionList {items} {selected} label="Changed files" onselect={(i) => i.stash ? store.selectStash(i.stash) : i.file && store.select({ path: i.file.path, group: i.group! })} onactivate={toggle}>
         {#snippet row(i)}
@@ -91,7 +108,8 @@
               <div class="grow"><div class="truncate">{stashName(i.stash)}</div><div class="muted truncate small">{ago(i.stash.time)}</div></div>
             </div>
           {:else if i.file}
-            <div class={['file', { loose: i.group === 'unstaged' }]}>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class={['file', { loose: i.group === 'unstaged' }]} oncontextmenu={(e) => openMenu(e, i)}>
               <button class={['tick', { on: i.group === 'staged' }]} tabindex="-1"
                 title={i.group === 'staged' ? 'Unstage' : i.group === 'conflicted' ? 'Mark as resolved' : 'Stage'}
                 aria-label="{i.group === 'staged' ? 'Unstage' : i.group === 'conflicted' ? 'Mark as resolved' : 'Stage'} {i.file.path}"
@@ -110,7 +128,7 @@
     <form transition:slide={{ duration: ms(MOVE) }} onsubmit={(e) => { e.preventDefault(); void store.commitStaged() }}>
       <input class="field" placeholder="Summary" aria-label="Commit summary" bind:value={store.summary} />
       <textarea class="field" rows="3" placeholder="Description (optional)" aria-label="Commit description" bind:value={store.body}></textarea>
-      <button class="btn primary" title={keys.label('submit')} disabled={store.committing || !staged.length || !store.summary.trim()}><span class="truncate">{hint}</span></button>
+      <button class="btn primary" title={keys.label('submit')} disabled={store.committing || !(staged.length || loose) || !store.summary.trim()}><span class="truncate">{hint}</span></button>
     </form>
     {/if}
   </section>
@@ -123,11 +141,16 @@
   </section>
 </div>
 
+{#if menu}
+  {#key menu}<ContextMenu x={menu.x} y={menu.y} label={menu.file.path} items={work.fileMenu(menu.file)} onclose={() => (menu = null)} />{/key}
+{/if}
+
 <style>
   .view { height: 100%; display: flex; }
   .side { width: 330px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
   .list { position: relative; flex: 1; min-height: 0; padding-top: 4px; }
   .clean { position: absolute; inset: 0; }
+  .ways { margin-top: 12px; display: grid; gap: 8px; }
   .detail { flex: 1; min-width: 0; }
   .head { height: 100%; padding: 6px 16px 0; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
   .head .muted { font-weight: 400; margin-left: 4px; }

@@ -1,4 +1,7 @@
 import type { IconName } from './Icon.svelte'
+import { isMac } from './WindowControls.svelte'
+
+export const folderName = isMac ? 'Finder' : 'File Explorer'
 
 export type MenuItem = { icon: IconName; label: string; run: () => void; disabled?: boolean; /** Sets it apart with a line. */ apart?: boolean }
 

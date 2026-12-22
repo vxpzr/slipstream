@@ -34,7 +34,6 @@
     return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
   }
 
-  const visit = (url: string) => void PullService.OpenLink(url).catch((e) => store.fail(e))
   /** The end of a log is the part that matters. */
   const end = (node: HTMLElement) => void (node.scrollTop = node.scrollHeight)
 
@@ -42,6 +41,7 @@
     if (!store.account) return ['Sign in to see builds', 'Slipstream shows how GitHub Actions is getting on with your commits.']
     if (builds.slug === null) return ['This repository isn’t on GitHub', 'Builds come from GitHub Actions.']
     if (builds.error && !builds.list) return ['Builds could not be loaded', builds.error]
+    if (builds.build) return null
     if (builds.list && !builds.list.length) return ['No builds yet', builds.every ? 'This repository has not run GitHub Actions.' : `GitHub Actions has not run on ${store.status?.branch || 'this commit'}.`]
     return null
   })
@@ -79,7 +79,8 @@
       {#snippet children({ blank, build: b })}
         {#if blank}
           <div class="empty"><strong>{blank[0]}</strong>{blank[1]}
-            {#if !store.account}<button class="btn primary first" onclick={() => (store.signingIn = true)}>Sign in to GitHub</button>{/if}
+            {#if !store.account}<button class="btn primary first" onclick={() => (store.signingIn = true)}>Sign in to GitHub</button>
+            {:else if builds.slug === null && store.status && !store.status.hasRemote}<button class="btn first" onclick={() => (store.publishing = true)}>Publish to GitHub</button>{/if}
           </div>
         {:else if b}
           {const jobs = $derived(builds.jobs[b.id])}
@@ -93,7 +94,7 @@
                 {#if b.state === 'failed'}<button class="btn primary" disabled={builds.asked} onclick={() => builds.rerun(b, true)}><Icon name="fetch" />Run failed jobs again</button>{/if}
                 <button class="btn" disabled={builds.asked} onclick={() => builds.rerun(b, false)}>Run it all again</button>
               {/if}
-              <button class="btn" onclick={() => visit(b.url)}><Icon name="external" />Open on GitHub</button>
+              <button class="btn" onclick={() => store.browse(b.url)}><Icon name="external" />Open on GitHub</button>
               <button class="btn" onclick={() => store.showCommit(b.sha)}><Icon name="history" />Show commit</button>
             </div>
             {#if builds.error}<p class="bad">{builds.error}</p>{/if}

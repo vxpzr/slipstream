@@ -6,13 +6,14 @@
   import { pulls } from './pulls.svelte'
   import { search } from './search.svelte'
   import { store } from './store.svelte'
+  import { updates } from './updates.svelte'
   import { work } from './work.svelte'
 
   let panel: HTMLDivElement
   const onclose = () => store.togglePalette()
 
   const choices = $derived.by<Choice[]>(() => {
-    const go = (view: typeof store.view, label: string): Choice =>
+    const go = (view: Exclude<typeof store.view, 'changelog'>, label: string): Choice =>
       ({ key: `go-${view}`, label: `Go to ${label}`, hint: keys.label(view), icon: view, run: () => (store.view = view) })
     return [
       go('inbox', 'Inbox'), go('changes', 'Changes'), go('history', 'History'), go('pulls', 'Pull requests'), go('settings', 'Settings'),
@@ -39,6 +40,9 @@
         { key: 'rebase', label: `Rebase ${store.status!.branch} onto another branch`, icon: 'pulls', run: () => (store.combining = 'rebase') },
       ] satisfies Choice[] : []),
       ...(store.status && !store.status.hasRemote ? [{ key: 'publish', label: 'Publish to GitHub…', icon: 'push', run: () => (store.publishing = true) } satisfies Choice] : []),
+      ...(store.editor ? [{ key: 'editor', label: `Open in ${store.editor}`, hint: keys.label('editor'), icon: 'external', run: () => store.openIn(false) } satisfies Choice] : []),
+      { key: 'changelog', label: 'Changelog', icon: 'history', run: () => updates.changelog() },
+      { key: 'terminal', label: 'Open in a terminal', hint: keys.label('terminal'), icon: 'external', run: () => store.openIn(true) },
       { key: 'search', label: 'Search history', hint: keys.label('search'), icon: 'search', run: () => search.open() },
       { key: 'new', label: 'New repository…', hint: keys.label('new'), icon: 'plus', run: () => (store.creating = { folder: '' }) },
       { key: 'clone', label: 'Clone a repository…', hint: keys.label('clone'), icon: 'pull', run: () => (store.cloning = { open: true, busy: false }) },

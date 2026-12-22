@@ -27,6 +27,8 @@ class Builds {
   /** Jobs and steps the user opened or closed. The rest follow what went wrong. */
   open = $state.raw<Record<string, boolean>>({})
   asked = $state(false)
+  /** A build that was asked for by a link, which the list may not have. */
+  #linked = $state.raw<Build | null>(null)
 
   #key = ''
   #branch = ''
@@ -38,12 +40,12 @@ class Builds {
     setInterval(() => {
       if (document.visibilityState !== 'visible' || !navigator.onLine) return
       const age = Date.now() - this.#loadedAt
-      if (age > (this.list?.some((b) => going(b.state)) ? LIVE_MS : IDLE_MS)) void this.refresh()
+      if (age > (this.list?.some((b) => going(b.state)) || (this.build && going(this.build.state)) ? LIVE_MS : IDLE_MS)) void this.refresh()
     }, 2_000)
     window.addEventListener('focus', () => { if (Date.now() - this.#loadedAt > 30_000) void this.refresh() })
   }
 
-  build = $derived(this.list?.find((b) => b.id === this.picked) ?? this.list?.[0] ?? null)
+  build = $derived(this.list?.find((b) => b.id === this.picked) ?? (this.#linked?.id === this.picked ? this.#linked : null) ?? this.list?.[0] ?? null)
 
   /** How the latest commit that was built on this branch is doing. */
   state = $derived.by(() => {
@@ -105,6 +107,8 @@ class Builds {
       this.error = ''
       if (!same(list, this.list)) this.list = list
       this.#announce(before, list)
+      const linked = this.#linked
+      if (linked && this.build === linked && going(linked.state)) this.#linked = await api.Build(slug, linked.id)
       if (store.view === 'builds' && this.build) await this.loadJobs(this.build)
     } catch (e) {
       if (session === this.#session && id === this.#listId) this.error = message(e)
@@ -118,6 +122,20 @@ class Builds {
     for (const b of now) {
       if (b.branch !== this.#branch || !['passed', 'failed'].includes(b.state) || !before.some((o) => o.id === b.id && going(o.state))) continue
       store.toast(`${b.name} ${b.state} on ${b.branch}`, { label: 'Show', run: () => { this.picked = b.id; store.view = 'builds' } }, b.state === 'failed')
+    }
+  }
+
+  /** Goes to one build, wherever it ran. */
+  async show(id: number) {
+    const { slug } = this
+    if (!slug) return
+    try {
+      if (!this.list?.some((b) => b.id === id)) this.#linked = await api.Build(slug, id)
+      if (slug !== this.slug) return
+      this.picked = id
+      store.view = 'builds'
+    } catch (e) {
+      store.fail(e)
     }
   }
 

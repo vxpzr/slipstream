@@ -107,6 +107,18 @@ func (s *PullService) Builds(ctx context.Context, repo git.Slug, branch string) 
 	return s.github.Builds(ctx, repo, branch)
 }
 
+func (s *PullService) Build(ctx context.Context, repo git.Slug, id int64) (*github.Build, error) {
+	return s.github.Build(ctx, repo, id)
+}
+
+func (s *PullService) Issue(ctx context.Context, repo git.Slug, number int) (*github.Page, error) {
+	return s.github.Issue(ctx, repo, number)
+}
+
+func (s *PullService) Release(ctx context.Context, repo git.Slug, tag string, id int64) (*github.Page, error) {
+	return s.github.Release(ctx, repo, tag, id)
+}
+
 func (s *PullService) Jobs(ctx context.Context, repo git.Slug, build int64) ([]github.Job, error) {
 	return s.github.Jobs(ctx, repo, build)
 }

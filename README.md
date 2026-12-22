@@ -24,7 +24,7 @@ Pick your download from the [latest release](https://github.com/vxpzr/slipstream
 
 **On a Mac:** open the file and drag Slipstream into Applications. The first time you open it, macOS will block it, because the app isn't signed with Apple yet. Go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**. If macOS offers to install its developer tools, say yes, because they include Git. You need macOS 12 or newer.
 
-**Updates:** Slipstream updates itself. It checks GitHub when it opens and gets any new version ready while you work. Then it shows a **Restart to update** button, and never restarts until you click it. On a Mac it needs to be in your Applications folder, and if you have version 0.1.0, download the latest one by hand first. The standalone version only tells you when there's a new version to download. You can check by hand, or turn this off, in **Settings** > **About**.
+**Updates:** Slipstream updates itself. It checks GitHub when it opens and gets any new version ready while you work. Then it shows a **Restart to update** button, and never restarts until you click it. On a Mac it needs to be in your Applications folder, and if you have version 0.1.0, download the latest one by hand first. The standalone version only tells you when there's a new version to download. You can check by hand, or turn this off, in **Settings** > **About**. After an update it opens the changelog.
 
 **To remove it:** on Windows, go to **Settings** > **About** and click **Uninstall**. On a Mac, drag it from Applications to the Bin. Your repositories and settings stay.
 
@@ -51,7 +51,7 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Find what broke it:** press `Ctrl` `Shift` `F` and choose a commit from when things still worked, or right-click one in **History**. Slipstream puts your files back to a commit half way. Run your project, then click **It works** or **It's broken**. Each answer rules out half of what's left, so 1,000 commits take about 10 tests. Your branch doesn't change, you can take back a wrong answer, and at the end you can revert the commit it found.
 
-**Tidy commits before you push:** open **History** > **Tidy**, or press `Ctrl` `Shift` `E`. Drag a commit to move it, or drop it onto another to combine them, and click one to change its message. Nothing changes until you click **Save**, your files stay as they are, and you can undo it in the timeline. Moving commits needs Git 2.38 or newer.
+**Tidy commits before you push:** open **History** > **Tidy**, or press `Ctrl` `Shift` `E`. Drag a commit to move it, or drop it onto another to combine them, and click one to change its message. To take a commit back out of a combined one, click **Take out**. Nothing changes until you click **Save**, your files stay as they are, and you can undo it in the timeline. Moving commits needs Git 2.38 or newer.
 
 **Work with any commit:** right-click a commit in **History**, or click **…** beside its title. You can revert it, copy it to another branch without leaving yours, start a branch from it, or tag it. Right-click a branch in the branch menu to rename or delete it.
 
@@ -63,7 +63,9 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Keep secrets out:** if a commit looks like it holds a password or key, or a file too big for GitHub, Slipstream asks before saving it. The check happens on your computer. It knows the common kinds, so still look for yourself. You can turn it off in **Settings** > **Git and GitHub**.
 
-**Let an AI app help:** open **Settings** > **AI apps** and choose **Look only** or **Ask me first**. Slipstream adds itself to Claude Code, Claude Desktop, Cursor and VS Code if you have them, and you can remove it from any of them there. For other apps that support MCP, copy the settings under **Set up another app yourself**. If Slipstream is closed when an AI app needs it, it opens. The app can read the repositories in your list, and with **Ask me first** it can also commit, merge and rebase branches, resolve conflicts, revert, copy, stash and tidy commits, push, open, answer and merge pull requests, and run builds again. If it's working in a repository that isn't in your list, Slipstream asks whether to add it. Slipstream shows you each change and waits for your answer. You can tell it to stop asking about changes on your computer, but anything that reaches GitHub always asks. It never hands over your GitHub sign-in, but what an AI app reads goes to the company behind it.
+**Ignore a file:** right-click it in **Changes** to add it to `.gitignore`. You can also ignore every file of its kind, or its whole folder. The warning about secrets has a button for it too.
+
+**Let an AI app help:** open **Settings** > **AI apps** and choose **Look only** or **Ask me first**. Then switch on the apps you want to connect. It finds Claude Code, Claude Desktop, Cursor and VS Code if you have them. For other apps that support MCP, copy the settings under **Set up another app yourself**. If Slipstream is closed when an AI app needs it, it opens. The app can read the repositories in your list, and with **Ask me first** it can also commit, merge and rebase branches, resolve conflicts, revert, copy, stash and tidy commits, push, open, answer and merge pull requests, and run builds again. If it's working in a repository that isn't in your list, Slipstream asks whether to add it. Slipstream shows you each change and waits for your answer. You can tell it to stop asking about changes on your computer, but anything that reaches GitHub always asks. It never hands over your GitHub sign-in, but what an AI app reads goes to the company behind it.
 
 **If something is missing:** Slipstream can fix a few common problems for you, such as Git not being installed. It shows the command first, so you can run it yourself if you'd rather.
 
@@ -71,7 +73,7 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Combine branches:** press `Ctrl` `Shift` `M`, pick a branch, then choose **Merge** or **Rebase**. If both branches changed the same lines, Slipstream shows the two versions and you click the one to keep. Click both to keep both. **Stop** puts everything back as it was.
 
-**Tidy your list:** right-click a repository on the left to open its folder, see it on GitHub, copy its path or remove it. **Remove** only takes it off the list, and its files stay on your computer.
+**Tidy your list:** right-click a repository on the left to open it in your editor, a terminal or its folder, see it on GitHub, copy its path or remove it. **Remove** only takes it off the list, and its files stay on your computer.
 
 **Change someone else's project:** if you can't push to a repository, Slipstream offers to fork it. Your commits then go to your own copy, and pull requests go to the original. You can also tick **Fork it to my account first** when you clone. To bring in the original's new work, press `Ctrl` `Shift` `M` and pick the branch that starts with `upstream/`.
 
@@ -97,6 +99,8 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | `Ctrl` `Enter` | Commit, or send a comment |
 | `Ctrl` `Shift` `S` | Stash all changes |
 | `Ctrl` `Shift` `N` | New pull request |
+| `Ctrl` `E` | Open in your code editor |
+| `Ctrl` `T` | Open in a terminal |
 | `Ctrl` `,` | Settings, where you can see and change every shortcut |
 | `↑` `↓` | Move through a list |
 | `Space` | Tick or untick the selected file |
@@ -116,6 +120,9 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | See who last changed each line, and go back through time | |
 | Undo almost anything from a timeline | |
 | A warning before you commit a secret or a huge file | |
+| Add files to `.gitignore` with a right-click | |
+| Read issues and releases, and reply to issues | |
+| Open files in your code editor or a terminal | |
 | Stash changes for later | |
 | Merge, rebase and fix conflicts | |
 | Clone and fork repositories | |

@@ -43,7 +43,7 @@ func put(t *testing.T, text string, parts ...string) string {
 	return file
 }
 
-func TestConnectApps(t *testing.T) {
+func TestConnectApp(t *testing.T) {
 	home, config := pretendHome(t)
 	rig := &AgentService{}
 	if apps := rig.Apps(); len(apps) != 0 {
@@ -55,10 +55,14 @@ func TestConnectApps(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		desktop = put(t, `{"preferences":{"a":1}}`, home, "Local", "Claude-Data", "claude_x", "claude_desktop_config.json")
 	}
-	apps, err := rig.ConnectApps(t.Context(), "")
-	if err != nil || len(apps) != 3 {
+	if apps, err := rig.ConnectApp(t.Context(), "cursor"); err != nil || len(apps) != 3 {
 		t.Fatal(apps, err)
 	}
+	if e, _ := agent.Added(desktop, "mcpServers"); e != nil {
+		t.Error("connected more than the one that was picked")
+	}
+	rig.ConnectApp(t.Context(), "claude-desktop")
+	apps, _ := rig.ConnectApp(t.Context(), "vscode")
 	self, _ := os.Executable()
 	for _, a := range apps {
 		if (a.ID == "vscode") != (a.Problem != "") {

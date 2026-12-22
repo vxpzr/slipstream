@@ -98,9 +98,8 @@ func (s *AgentService) Apps() []AgentApp {
 	return out
 }
 
-// ConnectApps adds Slipstream to one AI app, or to all of them without an ID. What went
-// wrong is in the answer, because one app must not stop the others.
-func (s *AgentService) ConnectApps(ctx context.Context, id string) ([]AgentApp, error) {
+// ConnectApp adds Slipstream to one AI app. What went wrong is in the answer.
+func (s *AgentService) ConnectApp(ctx context.Context, id string) ([]AgentApp, error) {
 	setup := s.Setup()
 	if setup.Problem != "" {
 		return nil, errors.New(setup.Problem)
@@ -112,7 +111,7 @@ func (s *AgentService) ConnectApps(ctx context.Context, id string) ([]AgentApp, 
 	return s.eachApp(id, func(a appSettings) error { return addTo(ctx, a, self) }), nil
 }
 
-// DisconnectApps takes Slipstream out again.
+// DisconnectApps takes Slipstream out of one AI app again, or out of all without an ID.
 func (s *AgentService) DisconnectApps(ctx context.Context, id string) []AgentApp {
 	return s.eachApp(id, func(a appSettings) error {
 		if entry, err := agent.Added(a.file, a.key); err != nil || entry == nil || !entry.Ours() {
@@ -307,7 +306,7 @@ func (s *AgentService) outside(ctx context.Context, client, want string) (*RepoI
 	}
 	s.adding.Lock() // an app may ask for several things at once
 	defer s.adding.Unlock()
-	if repo := s.listed(root); repo != nil {
+	if repo := s.repos.listed(root); repo != nil {
 		return repo, nil
 	}
 	if time.Since(s.declined[root]) < time.Minute {
@@ -335,15 +334,6 @@ func (s *AgentService) outside(ctx context.Context, client, want string) (*RepoI
 }
 
 var errNotListed = errors.New("not in the list")
-
-func (s *AgentService) listed(folder string) *RepoInfo {
-	for _, r := range s.repos.Recents() {
-		if samePath(filepath.Clean(filepath.FromSlash(r.Path)), folder) {
-			return &r
-		}
-	}
-	return nil
-}
 
 // repoRoot finds the repository a folder is in by looking, without running Git there.
 // Folders on other computers don't count: only looking at one would send a sign-in there.

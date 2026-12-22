@@ -1,5 +1,5 @@
-import { AboutService, PullService, UpdateService as api } from '../../bindings/github.com/vxpzr/slipstream'
-import type { UpdateState } from '../../bindings/github.com/vxpzr/slipstream'
+import { AboutService, UpdateService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import type { Changes, UpdateState } from '../../bindings/github.com/vxpzr/slipstream'
 import { pulls, shared } from './pulls.svelte'
 import { settings } from './settings.svelte'
 import { store, type View } from './store.svelte'
@@ -12,6 +12,12 @@ const releases = 'https://github.com/vxpzr/slipstream/releases'
 class Updates {
   state = $state.raw<UpdateState>({ step: '', version: '', percent: 0 })
   restarting = $state(false)
+  /** What the version that isn't running yet brings. */
+  coming = $state.raw<Changes[]>([])
+  /** The version before this one, from an update until its changelog has been seen. */
+  updatedFrom = $state('')
+  #from: View = 'changes'
+  #version = ''
   busy = $derived(['checking', 'downloading', 'installing'].includes(this.state.step))
   /** From the first byte of a new version until the app closes for it. */
   arriving = $derived(this.restarting || this.state.step === 'downloading' || this.state.step === 'installing')
@@ -36,13 +42,7 @@ class Updates {
   async start() {
     const back = await api.Resumed().catch(() => null)
     if (back) this.#resume(back.page)
-    const version = await AboutService.Get().then((about) => about.version, () => '')
-    const last = localStorage.getItem('version')
-    if (version) localStorage.setItem('version', version)
-    // An update is also finished by closing the app and opening it later.
-    if (version && (back || (last && last !== version))) {
-      store.toast(`Updated to version ${version}`, { label: "What's new", run: () => this.notes(version) })
-    }
+    await this.#welcome(!!back)
     if (back) return // it has only just updated
     if (settings.values.autoUpdate) void this.#quietly()
   }
@@ -87,7 +87,7 @@ class Updates {
   async restart() {
     if (!this.canRestart) return
     this.restarting = true
-    const page: Page = { view: store.view, summary: store.summary, body: store.body, drafts: shared.drafts, unsent: pulls.unsent }
+    const page: Page = { view: store.view === 'changelog' ? this.#from : store.view, summary: store.summary, body: store.body, drafts: shared.drafts, unsent: pulls.unsent }
     try {
       await api.Restart({ repo: store.repo?.path ?? '', page: JSON.stringify(page), x: 0, y: 0, width: 0, height: 0, maximised: false })
     } catch (e) {
@@ -96,9 +96,39 @@ class Updates {
     }
   }
 
-  notes(version = this.state.version) {
-    void PullService.OpenLink(version ? `${releases}/tag/v${version}` : releases).catch((e) => store.fail(e))
+  /** After an update, opens the changelog. It does so again next time if nobody left that page. */
+  async #welcome(restarted: boolean) {
+    const version = await AboutService.Get().then((a) => a.version, () => '')
+    if (!version) return
+    this.#version = version
+    // Version 0.1.1 and older kept no note of what they were.
+    const last = localStorage.getItem('version') ?? (restarted || store.recents.length ? '0.1.1' : version)
+    if (version.localeCompare(last, undefined, { numeric: true }) > 0) {
+      this.updatedFrom = last
+      this.changelog()
+    } else localStorage.setItem('version', version)
   }
+
+  /** Called when the changelog closes. */
+  seen() {
+    this.updatedFrom = ''
+    if (this.#version) localStorage.setItem('version', this.#version)
+  }
+
+  changelog() {
+    if (store.view !== 'changelog') this.#from = store.view
+    store.view = 'changelog'
+    if (this.state.step !== 'ready' && this.state.step !== 'available') return
+    const { version } = this.state
+    if (this.coming[0]?.version !== version) void api.Coming().then((c) => (this.coming = c ?? []), (e) => console.warn(e))
+  }
+
+  /** Goes back to where the changelog was opened from. */
+  leave() {
+    store.view = this.#from
+  }
+
+  get page() { return `${releases}/tag/v${this.state.version}` }
 }
 
 export const updates = new Updates()

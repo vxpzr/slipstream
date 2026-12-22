@@ -37,7 +37,8 @@ type Notice struct {
 	Type    string    `json:"type"`   // GitHub's name for it, such as PullRequest or CheckSuite
 	Reason  string    `json:"reason"` // why GitHub sent it, such as mention
 	Title   string    `json:"title"`
-	Number  int       `json:"number"` // of the pull request or issue, or 0
+	Number  int       `json:"number"`  // of the pull request or issue, or 0
+	Release int64     `json:"release"` // the ID of the release, or 0
 	URL     string    `json:"url"`
 	Updated time.Time `json:"updated"`
 }
@@ -135,6 +136,9 @@ func (c *Client) notices(ctx context.Context, box *Inbox) error {
 		n := Notice{IDs: []string{x.ID}, Repo: git.Slug{Owner: x.Repository.Owner.Login, Name: x.Repository.Name},
 			Type: x.Subject.Type, Reason: x.Reason, Title: x.Subject.Title, Updated: x.UpdatedAt}
 		n.Number, n.URL = c.subjectPage(n.Repo, n.Type, x.Subject.URL)
+		if n.Type == "Release" {
+			n.Release, _ = strconv.ParseInt(x.Subject.URL[strings.LastIndex(x.Subject.URL, "/")+1:], 10, 64)
+		}
 		// Every run of a failing workflow sends its own, so they are folded into one.
 		if n.Type == "CheckSuite" {
 			key := n.Repo.Owner + "/" + n.Repo.Name + "\n" + n.Title

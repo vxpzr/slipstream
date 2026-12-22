@@ -20,6 +20,7 @@ import (
 var (
 	updateFeed  = "https://api.github.com/repos/vxpzr/slipstream/releases/latest"
 	updateFiles = "https://github.com/vxpzr/slipstream/releases/download/"
+	updateNotes = "https://raw.githubusercontent.com/vxpzr/slipstream/v%s/CHANGELOG.md"
 	testVersion = ""
 )
 

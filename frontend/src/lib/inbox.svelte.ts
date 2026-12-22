@@ -3,12 +3,14 @@ import type { Slug } from '../../bindings/github.com/vxpzr/slipstream/internal/g
 import type { Inbox as Box, InboxPull, Notice } from '../../bindings/github.com/vxpzr/slipstream/internal/github'
 import type { Row } from './MotionList.svelte'
 import { Pulls, shared } from './pulls.svelte'
-import { store } from './store.svelte'
+import { store, type View } from './store.svelte'
 
 export type { InboxPull, Notice }
 export type Item = Row & { title?: string; count?: number; clear?: boolean; pull?: InboxPull; mine?: boolean; notice?: Notice }
 /** What is open beside the list. It stays open even if its row goes away. */
-export type Shown = { id: string; pulls: Pulls; number: number } | { id: string; notice: Notice }
+export type Shown = { id: string; pulls: Pulls; number: number } | { id: string; page: PageRef; notice?: Notice } | { id: string; notice: Notice }
+/** An issue has a number. A release has a tag, or only an ID. */
+export type PageRef = { repo: Slug; number?: number; tag?: string; release?: number }
 
 const STALE_MS = 60_000
 const POLL_MS = 5 * 60_000
@@ -28,6 +30,8 @@ class Inbox {
   #visits = $state.raw<Record<string, Pulls>>({})
   /** Notifications marked as read here, and how new they were. News after that brings them back. */
   #read = $state.raw<Record<string, string>>({})
+  /** Where links were followed from, to go back to. */
+  trail = $state.raw<{ view: View; shown: Shown | null; selected: string | null }[]>([])
   #login = ''
   #session = 0
   #id = 0
@@ -66,6 +70,7 @@ class Inbox {
     this.#session++
     this.#id++
     this.box = this.shown = this.selected = null
+    this.trail = []
     this.error = ''
     this.loading = false
     this.#visits = {}
@@ -102,12 +107,36 @@ class Inbox {
   select(item: Item) {
     const { pull, notice } = item
     this.selected = item.key
-    if (pull) this.#visit(pull.repo, pull.number, pull)
-    else if (notice?.type === 'PullRequest' && notice.number) this.#visit(notice.repo, notice.number)
+    this.trail = []
+    if (pull) this.visit(pull.repo, pull.number, pull)
+    else if (notice?.type === 'PullRequest' && notice.number) this.visit(notice.repo, notice.number)
+    else if (notice?.type === 'Issue' && notice.number) this.read({ repo: notice.repo, number: notice.number }, notice)
+    else if (notice?.release) this.read({ repo: notice.repo, release: notice.release }, notice)
     else if (notice) this.shown = { id: item.key, notice }
   }
 
-  #visit(repo: Slug, number: number, known?: InboxPull) {
+  /** Follows a link to something the inbox can show, and remembers the way back. */
+  follow(open: () => void) {
+    this.trail = [...this.trail, { view: store.view, shown: this.shown, selected: this.selected }]
+    this.selected = null
+    store.view = 'inbox'
+    open()
+  }
+
+  back() {
+    const last = this.trail.at(-1)
+    if (!last) return
+    this.trail = this.trail.slice(0, -1)
+    this.shown = last.shown
+    this.selected = last.selected
+    store.view = last.view
+  }
+
+  read(page: PageRef, notice?: Notice) {
+    this.shown = { id: `${nameOf(page.repo)}#${page.number ?? page.tag ?? `r${page.release}`}`, page, notice }
+  }
+
+  visit(repo: Slug, number: number, known?: InboxPull, tab: 'conversation' | 'files' = 'conversation') {
     const name = nameOf(repo)
     let pulls = this.#visits[name]
     if (!pulls) {
@@ -118,7 +147,7 @@ class Inbox {
     }
     if (known) pulls.known = { ...pulls.known, [number]: known }
     const id = `${name}#${number}`
-    if (this.shown?.id !== id) pulls.tab = 'conversation'
+    if (this.shown?.id !== id) pulls.tab = tab
     this.shown = { id, pulls, number }
     void pulls.select(number)
   }

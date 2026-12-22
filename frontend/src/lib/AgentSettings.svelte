@@ -5,6 +5,7 @@
   import type { AgentApp, AgentSetup } from '../../bindings/github.com/vxpzr/slipstream'
   import Command from './Command.svelte'
   import Icon from './Icon.svelte'
+  import Switch from './Switch.svelte'
   import Tabs from './Tabs.svelte'
   import { agents } from './agents.svelte'
   import { MOVE, ms } from './motion'
@@ -15,7 +16,7 @@
   let setup = $state.raw<AgentSetup | null>(null)
   let apps = $state.raw<AgentApp[]>([])
   let other = $state(false)
-  let busy = $state('') // an app's ID, or all
+  let busy = $state(false)
   void api.Setup().then((s) => (setup = s), (e) => store.fail(e))
   void api.Apps().then((a) => (apps = a ?? []), (e) => store.fail(e))
   void agents.load()
@@ -23,33 +24,26 @@
   const may = $derived(settings.values.agents)
   const words: Record<string, string> = { looked: '', done: 'Done', refused: 'You said no', failed: "Didn't work" }
 
-  const list = new Intl.ListFormat('en')
-
-  /** Adds Slipstream to one AI app or takes it out. Without an ID, it does every one that is here. */
-  async function change(add: boolean, id = '') {
-    if (busy) return
-    busy = id || 'all'
-    const before = new Set(apps.filter((a) => a.connected).map((a) => a.id))
+  async function change(run: () => PromiseLike<AgentApp[] | null>) {
+    busy = true
     try {
-      apps = (await (add ? api.ConnectApps(id) : api.DisconnectApps(id))) ?? []
-      const moved = apps.filter((a) => a.connected === add && before.has(a.id) !== add).map((a) => a.name)
-      if (moved.length) store.toast(add ? `Added to ${list.format(moved)}` : `Removed from ${list.format(moved)}`)
+      apps = (await run()) ?? []
     } catch (e) {
       store.fail(e)
     }
-    busy = ''
+    busy = false
   }
 
   function choose(next: string) {
     const [was, on] = [may !== 'off', next !== 'off']
     settings.set({ agents: next })
-    if (was !== on) void change(on)
+    if (was && !on && apps.some((a) => a.connected)) void change(() => api.DisconnectApps(''))
   }
 </script>
 
 <div class="row">
   <div><strong>Let AI apps use Slipstream</strong>
-    <p>Apps such as Claude can work with the repositories in your list. They never get your GitHub sign-in, but what they read goes to the company behind them. Turning this on adds Slipstream to the AI apps on this computer.</p></div>
+    <p>Apps such as Claude can work with the repositories in your list. They never get your GitHub sign-in, but what they read goes to the company behind them.</p></div>
   <Tabs label="Let AI apps use Slipstream" value={may} onchange={choose}
     options={[{ key: 'off', label: 'Off' }, { key: 'read', label: 'Look only' }, { key: 'ask', label: 'Ask me first' }]} />
 </div>
@@ -62,14 +56,14 @@
     {#if setup?.problem}
       <p class="problem">{setup.problem}</p>
     {:else if setup}
-      <h2>AI apps on this computer</h2>
+      <h2>Choose which apps can use it</h2>
       {#each apps as app (app.id)}
         <div class="app">
           <div class="name"><strong>{app.name}</strong>
             {#if app.problem}<span class="problem">{app.problem}</span>
-            {:else if app.connected}<span class="muted">{app.restart ? 'Restart it if it was open when you added this' : 'Ready in new chats'}</span>{/if}</div>
-          <button class="btn" disabled={!!busy} onclick={() => change(!app.connected, app.id)}>
-            {busy === app.id || busy === 'all' ? 'Working' : app.connected ? 'Remove' : 'Add'}</button>
+            {:else if app.connected}<span class="muted">{app.restart ? 'Connected. Restart it if it was open.' : 'Connected. Ready in new chats.'}</span>{:else}<span class="muted">Not connected</span>{/if}</div>
+          <Switch label="Let {app.name} use Slipstream" on={app.connected} disabled={busy}
+            onchange={(on) => change(() => (on ? api.ConnectApp(app.id) : api.DisconnectApps(app.id)))} />
         </div>
       {:else}<p class="gap">None were found. Slipstream can add itself to Claude Code, Claude Desktop, Cursor and VS Code.</p>{/each}
       <button class="other" aria-expanded={other} onclick={() => (other = !other)}><span class={{ open: other }}><Icon name="chevron" size={14} /></span>Set up another app yourself</button>
@@ -103,7 +97,6 @@
   .problem { color: var(--warn); }
   h2 { margin: 26px 0 8px; font-size: 13px; font-weight: 600; }
   .app { min-height: 52px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--line); }
-  .app .btn { flex: none; width: 88px; }
   .name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .other { height: 32px; margin: 10px 0 4px; display: flex; align-items: center; gap: 6px; color: var(--muted); transition: color var(--quick); }
   .other:hover { color: var(--text); }

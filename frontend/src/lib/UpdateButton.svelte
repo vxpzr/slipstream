@@ -25,7 +25,7 @@
             <Icon name="fetch" /><span><strong>Restart to update</strong><small>Version {updates.state.version} is ready</small></span>
           </button>
         {:else}
-          <button title="See version {updates.state.version} on GitHub" onclick={() => updates.notes()}><Icon name="external" />Version {updates.state.version} is out</button>
+          <button title="See what's new in version {updates.state.version}" onclick={() => updates.changelog()}><Icon name="fetch" />Version {updates.state.version} is out</button>
         {/if}
       {/snippet}
     </Swap>

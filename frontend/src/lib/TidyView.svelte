@@ -71,6 +71,7 @@
   function onkeydown(e: KeyboardEvent) {
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (e.key === 'Escape' && press) cancel()
+    else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') tidy.undo()
     else if (step && e.altKey) shift(step)
     else if (step && tidy.groups[index + step]) {
       tidy.picked = tidy.groups[index + step].id
@@ -122,6 +123,10 @@
     <div class="truncate title">{g.summary || 'No summary'}</div>
     <div class="muted truncate">{hint ? hint : g.commits.length > 1 ? `${count(g.commits.length)} combined` : `${g.commits[0].author}, ${ago(g.commits[0].time)}`}</div>
   </div>
+  {#if g.commits.length > 1 && !hint}
+    <button class="apart" tabindex="-1" transition:appear aria-label="Separate {g.summary}" title="Separate these commits again" disabled={tidy.saving}
+      onpointerdown={(e) => e.stopPropagation()} onclick={() => tidy.takeApart(g.id)}><Icon name="split" /></button>
+  {/if}
 {/snippet}
 
 {#if tidy.repo !== store.repo?.path}
@@ -147,6 +152,7 @@
       <div class="foot">
         <p class={{ bad: tidy.problem }} role="status">{status}</p>
         <div class="acts">
+          <button class="btn" aria-label="Undo the last step" title="Undo the last step" disabled={!tidy.past.length || tidy.saving} onclick={() => tidy.undo()}><Icon name="undo" /></button>
           <button class="btn" disabled={!tidy.changed || tidy.saving} onclick={() => tidy.reset()}>Start over</button>
           <button class="btn primary" disabled={!tidy.canSave} onclick={() => tidy.save()}>Save</button>
         </div>
@@ -169,8 +175,9 @@
               {#if g.commits.length > 1}
                 <div transition:slide={{ duration: ms(MOVE) }}>
                   <h2>Combined from</h2>
-                  <ul>{#each g.commits.toReversed() as c (c.hash)}<li><span class="hash">{c.hash.slice(0, 7)}</span><span class="truncate">{c.subject}</span></li>{/each}</ul>
-                  <button class="btn" onclick={() => tidy.takeApart(g.id)}>Take apart</button>
+                  <ul>{#each g.commits.toReversed() as c (c.hash)}<li><span class="hash">{c.hash.slice(0, 7)}</span><span class="truncate">{c.subject}</span>
+                    <button disabled={tidy.saving} aria-label="Take out {c.subject}" onclick={() => tidy.takeOut(g.id, c.hash)}>Take out</button></li>{/each}</ul>
+                  {#if g.commits.length > 2}<button class="btn" disabled={tidy.saving} onclick={() => tidy.takeApart(g.id)}>Separate them all</button>{/if}
                 </div>
               {/if}
               <p class="muted note">Only commits you haven't pushed are here. Your files stay exactly as they are, and you can undo this in the timeline.
@@ -206,7 +213,10 @@
   .foot { flex: none; padding: 12px; border-top: 1px solid var(--line); }
   .foot p { min-height: 54px; margin: 0 4px 10px; font-size: 12px; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; transition: color var(--quick); }
   .foot .bad { color: var(--del); }
-  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts { display: grid; grid-template-columns: 40px 1fr 1fr; gap: 8px; }
+  .acts .btn:first-child { padding: 0; }
+  .apart { position: relative; flex: none; width: 28px; height: 28px; margin-right: -6px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); transition: background var(--quick), color var(--quick); }
+  .apart:hover { background: var(--line); color: var(--text); }
   .detail { flex: 1; min-width: 0; }
   .scroll { height: 100%; overflow: auto; }
   .column { max-width: 620px; padding: 20px 28px; }
@@ -216,6 +226,9 @@
   .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
   ul { margin: 0 0 14px; padding: 0; list-style: none; }
   li { height: 30px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+  li .truncate { flex: 1; }
+  li button { flex: none; font-size: 12px; color: var(--muted); transition: color var(--quick); }
+  li button:hover { color: var(--text); }
   .hash { font-family: var(--mono); font-size: 12px; color: var(--muted); }
   .note { margin: 22px 0 0; line-height: 1.55; }
 </style>

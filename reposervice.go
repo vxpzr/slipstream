@@ -135,9 +135,19 @@ func (s *RepoService) Remember(repo RepoInfo, at int) error {
 	return s.saveRecents()
 }
 
+// listed finds a folder among the repositories in the list, or returns nil.
+func (s *RepoService) listed(folder string) *RepoInfo {
+	for _, r := range s.Recents() {
+		if samePath(filepath.Clean(filepath.FromSlash(r.Path)), filepath.Clean(filepath.FromSlash(folder))) {
+			return &r
+		}
+	}
+	return nil
+}
+
 // ShowFolder opens a listed repository in Finder or File Explorer.
 func (s *RepoService) ShowFolder(path string) error {
-	if !slices.ContainsFunc(s.Recents(), func(r RepoInfo) bool { return r.Path == path }) {
+	if s.listed(path) == nil {
 		return errors.New("That repository is not on the list.")
 	}
 	if !exists(path) {
@@ -276,6 +286,16 @@ func (s *RepoService) Discard(ctx context.Context, repo string, files []git.File
 		}
 		return id, err
 	})
+}
+
+// Ignore adds files to .gitignore. What is "kind" for all files with the same ending,
+// "folder" for all in the same folder, or empty for only these.
+func (s *RepoService) Ignore(ctx context.Context, repo string, paths []string, what string) (*git.Ignored, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Ignored, error) { return r.Ignore(ctx, paths, what) })
+}
+
+func (s *RepoService) UndoIgnore(ctx context.Context, repo string, done git.Ignored) error {
+	return s.do(repo, func(r *git.Repo) error { return r.UndoIgnore(ctx, done) })
 }
 
 func (s *RepoService) DiscardLines(ctx context.Context, repo string, file git.File, tag string, lines []int) (string, error) {
