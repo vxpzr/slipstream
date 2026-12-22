@@ -12,17 +12,21 @@
 
 ## Get started
 
-1. Install [Git](https://git-scm.com/downloads) if you don't have it.
-2. Download **Slipstream-Setup.exe** from the [latest release](https://github.com/vxpzr/slipstream/releases/latest).
-3. Open it and follow the steps. You don't need to be an administrator.
+Pick your download from the [latest release](https://github.com/vxpzr/slipstream/releases/latest):
 
-Windows may say **"Windows protected your PC"**, because the app isn't signed yet. Click **More info**, then **Run anyway**.
+| You have | Download |
+|---|---|
+| Windows | **Slipstream-Setup.exe** |
+| Windows, without installing | **Slipstream-Standalone.exe** |
+| A Mac with Apple Silicon (M1 or newer) | **Slipstream-Mac-Apple-Silicon.dmg** |
 
-**Updates install themselves.** Slipstream checks GitHub for a new version when it opens. If you've already started working, it shows a **Restart to update** button and waits for you. You can check by hand, or turn this off, in **Settings** > **About**.
+**On Windows:** install [Git](https://git-scm.com/downloads) if you don't have it, then open the file. You don't need to be an administrator. Windows may say **"Windows protected your PC"**, because the app isn't signed yet. Click **More info**, then **Run anyway**. You need 64-bit Windows 10 or 11 on an Intel or AMD processor.
 
-To remove it, go to **Settings** > **About** and click **Uninstall**. Your repositories and settings stay.
+**On a Mac:** open the file and drag Slipstream into Applications. The first time you open it, macOS will block it, because the app isn't signed with Apple yet. Go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**. If macOS offers to install its developer tools, say yes, because they include Git. You need macOS 12 or newer.
 
-You need 64-bit Windows 10 or 11 on an Intel or AMD processor. macOS and Linux are planned.
+**Updates:** the installed Windows version updates itself. Slipstream checks GitHub when it opens, and if you've already started working, it shows a **Restart to update** button and waits for you. The Mac and standalone versions tell you when there's a new version to download. You can check by hand, or turn this off, in **Settings** > **About**.
+
+**To remove it:** on Windows, go to **Settings** > **About** and click **Uninstall**. On a Mac, drag it from Applications to the Bin. Your repositories and settings stay.
 
 ## How to use it
 
@@ -47,6 +51,8 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 ### Shortcuts
 
+On a Mac, use `⌘` in place of `Ctrl`.
+
 | Press | To |
 |---|---|
 | `Ctrl` `K` | Search for any command, branch or repository |
@@ -65,7 +71,8 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 | Ready | Coming next |
 |---|---|
-| Windows installer and automatic updates | macOS and Linux |
+| Windows installer and automatic updates | Automatic updates on a Mac |
+| Apple Silicon Macs (new, so expect rough edges) | Linux |
 | View changes and commit them | |
 | Code in colour, for more than 50 languages | |
 | Commit only the lines you pick | |
@@ -110,7 +117,8 @@ The app is then in the `bin` folder. On Windows, open `bin\slipstream.exe`.
 |---|---|
 | `wails3 dev` | Runs the app and reloads it as you edit |
 | `go test ./internal/...` | Tests the Git and GitHub code |
-| `wails3 package` | Builds the Windows installer (needs [NSIS](https://nsis.sourceforge.io)) |
+| `wails3 package` | On Windows, builds the installer (needs [NSIS](https://nsis.sourceforge.io)) |
+| `wails3 task darwin:package:dmg` | On a Mac, builds the DMG |
 | `npm run check` | Checks the interface code (run it in `frontend`) |
 
 | Folder | What's inside |
@@ -124,7 +132,7 @@ The app is then in the `bin` folder. On Windows, open `bin\slipstream.exe`.
 Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).
 
 
-**Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, then push a tag such as `v0.2.0`. GitHub builds and tests the installer and leaves a draft release for you to publish.
+**Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, then push a tag such as `v0.2.0`. GitHub builds and tests every download and leaves a draft release for you to publish.
 
 ## Licence
 
