@@ -42,8 +42,8 @@ func TestUpdateDownload(t *testing.T) {
 			return
 		}
 		w.WriteHeader(status)
-		fmt.Fprintf(w, `{"tag_name":"v9.1.0","assets":[{"name":"other.zip"},{"name":"Slipstream-Setup.exe","browser_download_url":"%s/files/v9.1.0/Slipstream-Setup.exe","digest":"%s","size":%d}]}`,
-			server.URL, feedDigest, feedSize)
+		fmt.Fprintf(w, `{"tag_name":"v9.1.0","assets":[{"name":"other.zip"},{"name":"%s","browser_download_url":"%s/files/v9.1.0/update","digest":"%s","size":%d}]}`,
+			updateFile(), server.URL, feedDigest, feedSize)
 	}))
 	defer server.Close()
 	oldFeed, oldFiles := updateFeed, updateFiles

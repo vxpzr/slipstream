@@ -126,10 +126,14 @@ jobs:
         run: |
           go vet . ./internal/...
           go test . ./internal/...
-      - name: Install it, open it and close it
+      - name: Build an older copy that looks for updates on this computer
+        run: |
+          local=http://127.0.0.1:9556
+          go build -tags production -ldflags "-X main.testVersion=0.0.1 -X main.updateFeed=$local/latest -X main.updateFiles=$local/files/" -o bin/older .
+      - name: Install it, open it, update it and close it
         run: |
           mkdir pictures
-          bash build/darwin/test-app.sh bin/Slipstream-Mac-Apple-Silicon.dmg pictures
+          bash build/darwin/test-app.sh bin/Slipstream-Mac-Apple-Silicon.dmg bin/older pictures
       - name: Keep pictures of its windows
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

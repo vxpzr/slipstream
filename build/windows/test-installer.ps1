@@ -94,7 +94,7 @@ Confirm-That 'installs again' ((Install) -eq 0)
 $current = (Get-FileHash $exe).Hash
 Copy-Item $Older $exe
 [IO.File]::WriteAllText($settings, '{"autoUpdate":true}')
-$server = Start-Process node "`"$(Join-Path $PSScriptRoot 'pretend-release.mjs')`" `"$Installer`"" -PassThru -WindowStyle Hidden
+$server = Start-Process node "`"$(Join-Path $PSScriptRoot '../pretend-release.mjs')`" `"$Installer`"" -PassThru -WindowStyle Hidden
 Start-Sleep 1
 $old = Start-Process $exe -PassThru
 Confirm-That 'updates itself and restarts' ((Read-Window 'Slipstream' 'Updated to version') -match 'Updated to version')

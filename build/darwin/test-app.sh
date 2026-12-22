@@ -1,14 +1,15 @@
 #!/bin/bash
 # Installs Slipstream from its DMG the way a person would, opens it on a repository, and
-# checks that it really works. It is meant for a throwaway Mac.
-# Usage: test-app.sh <dmg> <folder for pictures>
+# checks that it really works. Then it has an older copy update itself to the one in the DMG.
+# It is meant for a throwaway Mac.
+# Usage: test-app.sh <dmg> <older program> <folder for pictures>
 set -euo pipefail
-dmg=$1 pictures=$2
+dmg=$1 older=$2 pictures=$3
 app=/Applications/Slipstream.app
 work=$(mktemp -d)
 
 ok() { echo "ok: $1"; }
-fail() { echo "FAILED: $1"; screencapture -x "$pictures/mac-failed.png" || true; exit 1; }
+fail() { echo "FAILED: $1"; cat "$work/log" 2> /dev/null || true; screencapture -x "$pictures/mac-failed.png" || true; exit 1; }
 wait_for() { for _ in $(seq 60); do if eval "$1"; then return 0; fi; sleep 0.5; done; return 1; }
 
 [ ! -e "$app" ] || { echo "Slipstream is already installed here. Run this on another Mac."; exit 1; }
@@ -46,4 +47,31 @@ screencapture -x "$pictures/mac-app.png" || true
 osascript -e 'tell application "Slipstream" to quit' || true
 wait_for '! pgrep -x slipstream > /dev/null' || fail 'it quits'
 ok 'quits when asked'
+
+# The older copy differs only in its program, which looks for updates on this computer.
+program=$app/Contents/MacOS/slipstream
+cp "$program" "$work/current"
+cp "$older" "$program"
+codesign --force --deep --sign - "$app"
+echo '{"autoUpdate":true}' > "$work/config/settings.json"
+node "$(dirname "$0")/../pretend-release.mjs" "$dmg" Slipstream-Mac-Apple-Silicon.dmg &
+server=$!
+trap 'kill $server 2> /dev/null || true' EXIT
+wait_for 'curl -sf http://127.0.0.1:9556/latest > /dev/null' || fail 'the pretend release is there'
+open --stderr "$work/log" --env SLIPSTREAM_CONFIG_DIR="$work/config" -a "$app" --args "$work/corner-shop"
+wait_for 'pgrep -x slipstream > /dev/null' || fail 'the older copy opens'
+old=$(pgrep -x slipstream)
+wait_for 'cmp -s "$work/current" "$program"' || fail 'it puts the new version in place'
+codesign --verify --deep --strict "$app" || fail 'the new signature is whole'
+ok 'updates itself while it is open'
+wait_for '! kill -0 $old 2> /dev/null && [ "$(pgrep -x slipstream | wc -l)" -eq 1 ]' || fail 'it restarts into the new version'
+ps -o command= -p "$(pgrep -x slipstream)" | grep -q "^$program --restarted" || fail 'the new copy runs from Applications'
+ok 'closes the older copy and opens the new one'
+wait_for '[ ! -e "$work/config/restart.json" ] && [ -z "$(find /Applications -maxdepth 1 -name ".slipstream-update-*")" ]' || fail 'it clears up the old copy'
+! hdiutil info | grep -q slipstream-image || fail 'it closes the DMG'
+ok 'leaves nothing behind'
+sleep 2
+screencapture -x "$pictures/mac-updated.png" || true
+osascript -e 'tell application "Slipstream" to quit' || true
+wait_for '! pgrep -x slipstream > /dev/null' || fail 'the new version quits'
 echo 'The Mac app works.'

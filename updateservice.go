@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -29,7 +31,7 @@ type UpdateService struct {
 
 type UpdateState struct {
 	// Empty, checking, current, available, downloading, installing, ready or problem.
-	// Available is for a copy that wasn't installed, which can't update itself.
+	// Available is for a copy that can't update itself.
 	Step    string `json:"step"`
 	Version string `json:"version"`
 	Percent int    `json:"percent"`
@@ -75,11 +77,14 @@ func (s *UpdateService) Check(ctx context.Context) UpdateState {
 	if found == nil || !newerThan(found.version, appVersion()) {
 		return s.set(UpdateState{Step: "current"})
 	}
-	if uninstaller() == "" {
+	if !canUpdate() {
 		return s.set(UpdateState{Step: "available", Version: found.version})
 	}
 	if err := s.install(ctx, found); err != nil {
 		log.Printf("update to %s: %v", found.version, err)
+		if errors.Is(err, fs.ErrPermission) {
+			return s.set(UpdateState{Step: "available", Version: found.version})
+		}
 		return s.set(UpdateState{Step: "problem", Version: found.version})
 	}
 	return s.set(UpdateState{Step: "ready", Version: found.version})
@@ -91,24 +96,18 @@ func (s *UpdateService) install(ctx context.Context, found *release) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	setup, err := found.download(ctx, dir, func(percent int) {
+	file, err := found.download(ctx, dir, func(percent int) {
 		s.set(UpdateState{Step: "downloading", Version: found.version, Percent: percent})
 	})
 	if err != nil {
 		return err
 	}
 	s.set(UpdateState{Step: "installing", Version: found.version, Percent: 100})
-	cmd := command(setup, "/S /UPDATE /D="+filepath.Dir(uninstaller()))
-	cmd.Dir = dir
-	return cmd.Run()
+	return putInPlace(ctx, file, found.version)
 }
 
 // Restart closes the app and opens the version that is now in place.
 func (s *UpdateService) Restart(state Handoff) error {
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
 	if s.window != nil {
 		state.Maximised = s.window.IsMaximised()
 		bounds := s.window.Bounds()
@@ -117,9 +116,8 @@ func (s *UpdateService) Restart(state Handoff) error {
 	if err := saveConfig("restart.json", state); err != nil {
 		log.Printf("restart: %v", err)
 	}
-	// The installer moved this running copy aside, so the usual name is the new one.
-	cmd := exec.Command(filepath.Join(filepath.Dir(self), appFile), "--restarted", strconv.Itoa(os.Getpid()))
-	if err := cmd.Start(); err != nil {
+	if err := startNew(); err != nil {
+		log.Printf("restart: %v", err)
 		return errors.New("Slipstream couldn't restart. Close it and open it again to finish updating.")
 	}
 	s.app.Quit()
@@ -153,6 +151,13 @@ func waitForExit(pid int, limit time.Duration) {
 	if err != nil {
 		return // already gone
 	}
+	if runtime.GOOS != "windows" {
+		// Only a parent can wait for a process there, so ask whether it still exists.
+		for end := time.Now().Add(limit); process.Signal(syscall.Signal(0)) == nil && time.Now().Before(end); {
+			time.Sleep(50 * time.Millisecond)
+		}
+		return
+	}
 	done := make(chan struct{})
 	go func() {
 		process.Wait()
@@ -174,15 +179,5 @@ func waitForBrowser(limit time.Duration) {
 	lock := filepath.Join(base, appFile, "EBWebView", "lockfile")
 	for end := time.Now().Add(limit); exists(lock) && time.Now().Before(end); {
 		time.Sleep(50 * time.Millisecond)
-	}
-}
-
-// clearOldCopies removes what earlier updates moved aside.
-func clearOldCopies() {
-	if file := uninstaller(); file != "" {
-		old, _ := filepath.Glob(filepath.Join(filepath.Dir(file), "slipstream-*.old"))
-		for _, f := range old {
-			os.Remove(f)
-		}
 	}
 }

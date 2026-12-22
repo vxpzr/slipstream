@@ -30,7 +30,7 @@
   ]
   const v = $derived(settings.values)
   let issue = $state({ id: '', text: '' })
-  let about = $state({ version: '', installed: false })
+  let about = $state({ version: '', installed: false, updates: false })
   let removing = $state(false)
   let leaving = $state(false)
   void AboutService.Get().then((a) => (about = a)).catch(() => {})
@@ -178,8 +178,8 @@
               {/if}
             </div>
             <div class="row">
-              <div><strong>{about.installed ? 'Update automatically' : 'Look for updates'}</strong><p>Checks GitHub each time Slipstream opens{about.installed ? ', and installs new versions' : ''}.</p></div>
-              {@render toggle(about.installed ? 'Update automatically' : 'Look for updates', v.autoUpdate, (autoUpdate) => settings.set({ autoUpdate }))}
+              <div><strong>{about.updates ? 'Update automatically' : 'Look for updates'}</strong><p>Checks GitHub each time Slipstream opens{about.updates ? ', and installs new versions' : ''}.</p></div>
+              {@render toggle(about.updates ? 'Update automatically' : 'Look for updates', v.autoUpdate, (autoUpdate) => settings.set({ autoUpdate }))}
             </div>
             {#if about.installed}
               <div class="row">

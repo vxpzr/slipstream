@@ -23,13 +23,10 @@ var (
 	testVersion = ""
 )
 
-const (
-	setupFile    = "Slipstream-Setup.exe"
-	maxSetupSize = 300 << 20
-)
+const maxUpdateSize = 300 << 20
 
 // release is a published version. The digest is the fingerprint GitHub took of the
-// installer when it was uploaded.
+// download for this system when it was uploaded.
 type release struct {
 	version, url, digest string
 	size                 int64
@@ -115,21 +112,21 @@ func latestRelease(ctx context.Context) (*release, error) {
 	}
 	r := &release{version: strings.TrimPrefix(found.Tag, "v")}
 	for _, a := range found.Assets {
-		if a.Name == setupFile {
+		if a.Name == updateFile() {
 			r.url, r.digest, r.size = a.URL, a.Digest, a.Size
 		}
 	}
 	return r, nil
 }
 
-// download saves the installer in dir, and only accepts it if it is exactly the file
+// download saves the file in dir, and only accepts it if it is exactly the file
 // that was published.
 func (r *release) download(ctx context.Context, dir string, progress func(percent int)) (string, error) {
 	want, ok := strings.CutPrefix(r.digest, "sha256:")
 	if !ok || len(want) != sha256.Size*2 {
 		return "", errors.New("the release has no fingerprint to check against")
 	}
-	if !strings.HasPrefix(r.url, updateFiles) || r.size <= 0 || r.size > maxSetupSize {
+	if !strings.HasPrefix(r.url, updateFiles) || r.size <= 0 || r.size > maxUpdateSize {
 		return "", errors.New("the release is not where it should be")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
@@ -142,7 +139,7 @@ func (r *release) download(ctx context.Context, dir string, progress func(percen
 	if response.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("the download answered %s", response.Status)
 	}
-	path := filepath.Join(dir, setupFile)
+	path := filepath.Join(dir, updateFile())
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o700)
 	if err != nil {
 		return "", err

@@ -22,12 +22,14 @@ type AboutService struct {
 
 type About struct {
 	Version string `json:"version"`
-	// Installed is false for a copy that was built by hand, which has no uninstaller.
+	// Installed is whether the Windows installer put it here, so there is an uninstaller.
 	Installed bool `json:"installed"`
+	// Updates is whether this copy can put new versions in place by itself.
+	Updates bool `json:"updates"`
 }
 
 func (s *AboutService) Get() About {
-	return About{Version: appVersion(), Installed: uninstaller() != ""}
+	return About{Version: appVersion(), Installed: uninstaller() != "", Updates: canUpdate()}
 }
 
 func appVersion() string {
