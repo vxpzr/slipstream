@@ -115,11 +115,57 @@ FunctionEnd
 
 Section
     !insertmacro wails.setShellContext
-    !insertmacro waitUntilClosed
+    ; The app updates itself while it runs, by starting this with /UPDATE.
+    StrCpy $3 "no"
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/UPDATE" $1
+    ${IfNot} ${Errors}
+        StrCpy $3 "yes"
+    ${EndIf}
+    ${If} $3 == "no"
+        !insertmacro waitUntilClosed
+    ${EndIf}
     !insertmacro wails.webview2runtime
 
-    SetOutPath $INSTDIR
+    ; Unpack beside the old version and then swap them, so there is always a whole app
+    ; here. Windows lets a running program be renamed, though not replaced.
+    ClearErrors
+    SetOutPath "$INSTDIR\new"
     !insertmacro wails.files
+    SetOutPath $INSTDIR
+    ${If} ${Errors}
+    ${OrIfNot} ${FileExists} "$INSTDIR\new\${PRODUCT_EXECUTABLE}"
+        RMDir /r "$INSTDIR\new"
+        SetErrorLevel 6
+        Quit
+    ${EndIf}
+    Delete "$INSTDIR\slipstream-*.old"
+    StrCpy $2 ""
+    ${If} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        ${ForEach} $1 1 99 + 1
+            ${IfNot} ${FileExists} "$INSTDIR\slipstream-$1.old"
+                StrCpy $2 "$INSTDIR\slipstream-$1.old"
+                ${ExitFor}
+            ${EndIf}
+        ${Next}
+        Rename "$INSTDIR\${PRODUCT_EXECUTABLE}" $2
+    ${EndIf}
+    ClearErrors
+    Rename "$INSTDIR\new\${PRODUCT_EXECUTABLE}" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${If} ${Errors}
+        ${If} $2 != ""
+            Rename $2 "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        ${EndIf}
+        RMDir /r "$INSTDIR\new"
+        SetErrorLevel 6
+        Quit
+    ${EndIf}
+    RMDir "$INSTDIR\new"
+    ${If} $2 != ""
+        Delete $2 ; fails if it is running, and then the app removes it next time
+    ${EndIf}
+
     File "/oname=LICENSE.txt" "..\..\..\LICENSE"
     File "..\..\..\bin\THIRD-PARTY-NOTICES.txt"
 
@@ -133,6 +179,9 @@ Section
 
     !insertmacro wails.writeUninstaller
     WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+    ; Count only the app, and not a copy an update has just moved aside.
+    ${GetSize} "$INSTDIR" "/M=${PRODUCT_EXECUTABLE} /S=0K" $0 $1 $2
+    WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" $0
     WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
 SectionEnd
@@ -144,6 +193,7 @@ Section "uninstall"
     ; Only what the installer put there. The folder may hold other things, because
     ; the user can pick any folder to install into.
     Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    Delete "$INSTDIR\slipstream-*.old"
     Delete "$INSTDIR\LICENSE.txt"
     Delete "$INSTDIR\THIRD-PARTY-NOTICES.txt"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"

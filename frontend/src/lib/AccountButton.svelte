@@ -38,7 +38,7 @@
 </div>
 
 <style>
-  .account { position: relative; flex: none; height: 38px; margin-top: auto; }
+  .account { position: relative; flex: none; height: 38px; }
   .account :global(.swap) { border-radius: 8px; }
   .face { width: 100%; height: 100%; padding: 0 11px; display: flex; align-items: center; gap: 10px; border-radius: 8px; color: var(--muted); text-align: left; transition: background var(--quick), color var(--quick); }
   .face:hover, .face[aria-expanded="true"] { background: color-mix(in srgb, var(--text), transparent 93%); color: var(--text); }

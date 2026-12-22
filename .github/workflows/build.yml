@@ -57,11 +57,17 @@ jobs:
           go test . ./internal/...
           cd frontend && npm run check
 
-      - name: Install it, open it and remove it
+      - name: Build a copy that thinks it is older, to test updating
+        shell: bash
+        run: |
+          local=http://127.0.0.1:9556
+          go build -tags production -ldflags "-H windowsgui -X main.testVersion=0.0.1 -X main.updateFeed=$local/latest -X main.updateFiles=$local/files/" -o bin/older.exe .
+
+      - name: Install it, open it, update it and remove it
         shell: powershell
         run: |
           New-Item -ItemType Directory pictures | Out-Null
-          ./build/windows/test-installer.ps1 -Installer (Resolve-Path bin/slipstream-amd64-installer.exe) -Pictures (Resolve-Path pictures)
+          ./build/windows/test-installer.ps1 -Installer (Resolve-Path bin/slipstream-amd64-installer.exe) -Older (Resolve-Path bin/older.exe) -Pictures (Resolve-Path pictures)
 
       - name: Keep pictures of its windows
         if: always()

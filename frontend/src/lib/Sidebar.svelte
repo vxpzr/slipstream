@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flip } from 'svelte/animate'
   import AccountButton from './AccountButton.svelte'
+  import UpdateButton from './UpdateButton.svelte'
   import Icon from './Icon.svelte'
   import { inbox } from './inbox.svelte'
   import { MOVE, appear, ms } from './motion'
@@ -42,6 +43,8 @@
     {/each}
   </div>
   <button class="item add" onclick={() => store.pickRepo()}><Icon name="plus" />Open repository</button>
+  <div class="space"></div>
+  <UpdateButton />
   <AccountButton />
 </nav>
 
@@ -59,5 +62,6 @@
   .repos { flex: 0 1 auto; min-height: 0; overflow: hidden auto; }
   .repo { height: 32px; }
   .repo.on { background: color-mix(in srgb, var(--text), transparent 93%); }
+  .space { flex: 1 0 0; }
   .add { height: 32px; flex: none; }
 </style>

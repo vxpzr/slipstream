@@ -13,6 +13,7 @@
   import Swap from './lib/Swap.svelte'
   import Toasts from './lib/Toasts.svelte'
   import TopBar from './lib/TopBar.svelte'
+  import UpdateButton from './lib/UpdateButton.svelte'
   import WindowControls, { isMac } from './lib/WindowControls.svelte'
   import { inbox } from './lib/inbox.svelte'
   import { keys } from './lib/keys.svelte'
@@ -87,6 +88,7 @@
                 <button class="btn second" onclick={() => (store.cloning = { open: true, busy: false })}>Clone from GitHub</button>
               </div>
               <button class="corner gear" aria-label="Settings" title="Settings" onclick={() => (store.view = 'settings')}><Icon name="settings" /></button>
+              <div class="update"><UpdateButton /></div>
             {/if}
           {/snippet}
         </Swap>
@@ -115,6 +117,7 @@
   .corner { height: 36px; display: flex; align-items: center; gap: 6px; border-radius: 8px; color: var(--muted); transition: background var(--quick), color var(--quick); --wails-draggable: no-drag; }
   .corner:hover { background: color-mix(in srgb, var(--text), transparent 93%); color: var(--text); }
   .gear { position: absolute; left: 12px; bottom: 12px; width: 36px; justify-content: center; }
+  .update { position: absolute; left: 56px; bottom: 7px; width: 200px; --wails-draggable: no-drag; }
   .back { flex: none; align-self: flex-start; position: relative; z-index: 1; margin: 8px; padding: 0 12px 0 8px; }
   .back span { transform: rotate(90deg); }
   .second { margin-top: 4px; }

@@ -3,6 +3,7 @@ import type { Account, RepoInfo } from '../../bindings/github.com/vxpzr/slipstre
 import type { Branch, Commit, Conflict, Diff, DiffLine, File, Outcome, Slug, Stash, Status } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { settings } from './settings.svelte'
+import { updates } from './updates.svelte'
 
 export type { Branch, Commit, Conflict, Diff, DiffLine, File, RepoInfo, Stash, Status }
 export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'settings'
@@ -88,6 +89,7 @@ class Store {
     } catch (e) {
       this.fail(e)
     }
+    await updates.start()
     this.recents = (await api.Recents().catch(() => [])) ?? []
     this.ready = true
     setInterval(() => {

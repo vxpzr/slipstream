@@ -18,7 +18,9 @@
 
 Windows may say **"Windows protected your PC"**, because the app isn't signed yet. Click **More info**, then **Run anyway**.
 
-To update, download the new version and install it over the old one. Your settings stay.
+**Updates install themselves.** Slipstream checks GitHub for a new version when it opens. If you've already started working, it shows a **Restart to update** button and waits for you. You can check by hand, or turn this off, in **Settings** > **About**.
+
+To remove it, go to **Settings** > **About** and click **Uninstall**. Your repositories and settings stay.
 
 You need 64-bit Windows 10 or 11 on an Intel or AMD processor. macOS and Linux are planned.
 
@@ -63,8 +65,8 @@ Committed by mistake? Click **Undo** in the message that pops up after you commi
 
 | Ready | Coming next |
 |---|---|
-| Windows installer | Automatic updates |
-| View changes and commit them | macOS and Linux |
+| Windows installer and automatic updates | macOS and Linux |
+| View changes and commit them | |
 | Code in colour, for more than 50 languages | |
 | Commit only the lines you pick | |
 | Undo a commit or a discard | |

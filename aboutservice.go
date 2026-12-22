@@ -27,13 +27,20 @@ type About struct {
 }
 
 func (s *AboutService) Get() About {
+	return About{Version: appVersion(), Installed: uninstaller() != ""}
+}
+
+func appVersion() string {
+	if testVersion != "" {
+		return testVersion
+	}
 	var info struct {
 		Fixed struct {
 			Version string `json:"product_version"`
 		} `json:"fixed"`
 	}
 	json.Unmarshal(versionFile, &info)
-	return About{Version: info.Fixed.Version, Installed: uninstaller() != ""}
+	return info.Fixed.Version
 }
 
 // uninstaller is the one the installer put beside this app, if it did.

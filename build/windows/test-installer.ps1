@@ -1,6 +1,8 @@
 # Installs Slipstream, opens it, updates it and removes it again, checking each step.
+# Older is a copy built to think it is version 0.0.1 and to look for updates on this
+# computer, as .github/workflows/build.yml does.
 # It changes the current user's programs, so it is meant for a throwaway computer.
-param([Parameter(Mandatory)][string]$Installer, [string]$Pictures = $env:TEMP)
+param([Parameter(Mandatory)][string]$Installer, [Parameter(Mandatory)][string]$Older, [string]$Pictures = $env:TEMP)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'window.ps1')
 
@@ -27,6 +29,9 @@ Confirm-That 'has the same version everywhere' ($entry.DisplayVersion -eq (Get-I
 
 # Open it with nothing set up, and look at what it shows.
 $env:SLIPSTREAM_CONFIG_DIR = Join-Path $env:TEMP 'slipstream-test'
+New-Item -ItemType Directory -Force $env:SLIPSTREAM_CONFIG_DIR | Out-Null
+$settings = Join-Path $env:SLIPSTREAM_CONFIG_DIR 'settings.json'
+[IO.File]::WriteAllText($settings, '{"autoUpdate":false}') # until it is time to test that
 $app = Start-Process $exe -PassThru
 $text = Read-Window 'Slipstream' 'Clone from GitHub'
 Write-Host "The window says: $text"
@@ -84,10 +89,24 @@ for ($i = 0; $i -lt 40 -and (Get-Process slipstream -ErrorAction SilentlyContinu
 Start-Sleep 6
 Confirm-That 'leaves nothing behind' (-not ((Test-Path $dir) -or (Test-Path $key) -or (Test-Path $link) -or (Test-Path $desktop)))
 Confirm-That 'clears up its temporary files' (-not (Get-ChildItem $env:TEMP -Recurse -Filter 'slipstream.exe' -ErrorAction SilentlyContinue))
-# And once more from the app's own settings, after it has asked.
+# An older copy finds this version, puts it in place while it runs, and restarts.
 Confirm-That 'installs again' ((Install) -eq 0)
-$app = Start-Process $exe -PassThru
-$null = Read-Window 'Slipstream' 'Clone from GitHub'
+$current = (Get-FileHash $exe).Hash
+Copy-Item $Older $exe
+[IO.File]::WriteAllText($settings, '{"autoUpdate":true}')
+$server = Start-Process node "`"$(Join-Path $PSScriptRoot 'pretend-release.mjs')`" `"$Installer`"" -PassThru -WindowStyle Hidden
+Start-Sleep 1
+$old = Start-Process $exe -PassThru
+Confirm-That 'updates itself and restarts' ((Read-Window 'Slipstream' 'Updated to version') -match 'Updated to version')
+Save-Picture (Join-Path $Pictures 'updated.png')
+Confirm-That 'closes the older copy' $old.HasExited
+Confirm-That 'has the new version in place' ((Get-FileHash $exe).Hash -eq $current)
+Start-Sleep 1
+Confirm-That 'leaves only its own files after updating' (((Get-ChildItem $dir -Name | Sort-Object) -join '|') -eq 'LICENSE.txt|slipstream.exe|THIRD-PARTY-NOTICES.txt|uninstall.exe')
+Stop-Process -Id $server.Id
+$app = Get-Process slipstream | Where-Object Path -eq $exe
+
+# And once more from the app's own settings, after it has asked.
 Push-Button 'Slipstream' 'Settings'
 $null = Read-Window 'Slipstream' 'Keyboard'
 Push-Button 'Slipstream' 'About'

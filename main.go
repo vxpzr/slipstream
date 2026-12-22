@@ -18,14 +18,20 @@ func main() {
 		return
 	}
 	initial := ""
-	if len(os.Args) > 1 {
+	var resumed *Handoff
+	if len(os.Args) > 2 && os.Args[1] == "--restarted" {
+		resumed = takeHandoff(os.Args[2])
+		initial = resumed.Repo
+	} else if len(os.Args) > 1 {
 		initial = os.Args[1]
 	}
+	go clearOldCopies()
 	settings := NewSettingsService()
 	repos := NewRepoService(initial, func() bool { return settings.Get().ReopenLast })
 	accounts := NewAccountService()
 	pulls := &PullService{repos: repos, github: accounts.github}
 	about := &AboutService{}
+	updates := &UpdateService{resumed: resumed}
 
 	app := application.New(application.Options{
 		Name:        "Slipstream",
@@ -36,6 +42,7 @@ func main() {
 			application.NewService(pulls),
 			application.NewService(settings),
 			application.NewService(about),
+			application.NewService(updates),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -44,7 +51,7 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
-	repos.app, accounts.app, pulls.app, about.app = app, app, app, app
+	repos.app, accounts.app, pulls.app, about.app, updates.app = app, app, app, app, app
 
 	// Match the page behind it, so the window does not flash as it opens.
 	background := application.NewRGB(255, 255, 255)
@@ -54,7 +61,7 @@ func main() {
 
 	// The app draws its own top row in place of a title bar. macOS keeps its
 	// traffic lights, so there the title bar is made invisible instead.
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	options := application.WebviewWindowOptions{
 		Title:            "Slipstream",
 		Width:            1280,
 		Height:           800,
@@ -66,7 +73,14 @@ func main() {
 		Mac: application.MacWindow{
 			TitleBar: application.MacTitleBarHiddenInset,
 		},
-	})
+	}
+	if resumed != nil && resumed.Maximised {
+		options.StartState = application.WindowStateMaximised
+	} else if resumed != nil && resumed.Width > 0 {
+		options.InitialPosition = application.WindowXY
+		options.X, options.Y, options.Width, options.Height = resumed.X, resumed.Y, resumed.Width, resumed.Height
+	}
+	updates.window = app.Window.NewWithOptions(options)
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

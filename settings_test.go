@@ -18,7 +18,7 @@ func TestSettings(t *testing.T) {
 		t.Errorf("defaults: %+v", s)
 	}
 	write(`{"theme":"light","ligatures":false,"codeSize":900}`)
-	if s := loadSettings(); s.Theme != "light" || s.Ligatures || s.CodeSize != 20 || s.TabSize != 4 || !s.ReopenLast {
+	if s := loadSettings(); s.Theme != "light" || s.Ligatures || s.CodeSize != 20 || s.TabSize != 4 || !s.ReopenLast || !s.AutoUpdate {
 		t.Errorf("partial file: %+v", s)
 	}
 	write(`{"theme":"light","codeSize":"big"}`)

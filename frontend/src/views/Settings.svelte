@@ -15,6 +15,7 @@
   import { appear } from '../lib/motion'
   import { settings } from '../lib/settings.svelte'
   import { store } from '../lib/store.svelte'
+  import { updates } from '../lib/updates.svelte'
 
   const sections = [
     { key: 'appearance', label: 'Appearance' }, { key: 'general', label: 'Git and GitHub' },
@@ -160,7 +161,21 @@
               <div><strong>Slipstream {about.version}</strong><p>Free and open source, under the MIT licence.</p></div>
               <button class="btn" onclick={() => PullService.OpenLink('https://github.com/vxpzr/slipstream').catch((e) => store.fail(e))}>View on GitHub</button>
             </div>
+            <div class="row">
+              <div><strong>Updates</strong><p aria-live="polite">{updates.words}</p></div>
+              {#if updates.state.step === 'ready'}
+                <button class="btn primary" disabled={!updates.canRestart} onclick={() => updates.restart()}>Restart now</button>
+              {:else if updates.state.step === 'available'}
+                <button class="btn" onclick={() => updates.notes()}>See it on GitHub</button>
+              {:else}
+                <button class="btn" disabled={updates.busy} onclick={() => updates.check()}>Check for updates</button>
+              {/if}
+            </div>
             {#if about.installed}
+              <div class="row">
+                <div><strong>Update automatically</strong><p>Checks GitHub each time Slipstream opens, and installs new versions.</p></div>
+                {@render toggle('Update automatically', v.autoUpdate, (autoUpdate) => settings.set({ autoUpdate }))}
+              </div>
               <div class="row">
                 <div><strong>Uninstall</strong><p>Removes Slipstream from this computer. Your repositories and settings stay.</p></div>
                 <button class="btn" onclick={() => (removing = true)}>Uninstall</button>
