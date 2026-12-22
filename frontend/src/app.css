@@ -65,6 +65,15 @@
 /* Until the theme is known, show the window's own colour, which already matches it. */
 :root:not([data-theme]) body { background: transparent; }
 
+/* The branch graph's colours. The first is always the current branch. */
+.g0 { --c: var(--accent); }
+.g1 { --c: var(--c-f); }
+.g2 { --c: var(--c-n); }
+.g3 { --c: var(--c-t); }
+.g4 { --c: var(--c-k); }
+.g5 { --c: var(--c-s); }
+.g6 { --c: var(--c-v); }
+
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body {

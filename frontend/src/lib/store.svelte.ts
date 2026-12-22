@@ -65,6 +65,8 @@ class Store {
 
   commits = $state.raw<Commit[]>([])
   allLoaded = $state(false)
+  /** Whether those commits are from every branch. It changes together with them. */
+  allBranches = $state(false)
   commit = $state.raw<Commit | null>(null)
   commitFiles = $state.raw<{ hash: string; files: File[] } | null>(null)
   commitFile = $state.raw<File | null>(null)
@@ -82,6 +84,7 @@ class Store {
   #fetchedAt = new Map<string, number>()
   #toastId = 0
   #refreshId = 0
+  #logId = 0
   #stashId = 0
   #commitId = 0
   #commitDiffId = 0
@@ -104,7 +107,10 @@ class Store {
       if (document.visibilityState === 'visible' && document.hasFocus()) void this.refresh()
     }, POLL_MS)
     setInterval(() => void this.#fetchQuietly(), 30_000)
-    window.addEventListener('focus', () => void this.refresh())
+    window.addEventListener('focus', () => {
+      void this.refresh()
+      if (this.allBranches) void this.#reloadHistory() // the status only tells of the current branch
+    })
   }
 
   // --- Repositories
@@ -174,8 +180,9 @@ class Store {
 
   async #show(repo: RepoInfo) {
     // Load the new repository first, so the old one stays up until there is something to swap in.
+    const all = settings.values.allBranches
     const [status, commits, branches, stashes] = await Promise.all([
-      api.Status(repo.path), api.Log(repo.path, 0, PAGE), api.Branches(repo.path), api.Stashes(repo.path),
+      api.Status(repo.path), api.Log(repo.path, all, 0, PAGE), api.Branches(repo.path), api.Stashes(repo.path),
     ])
     this.#refreshId++
     this.#commitId++
@@ -188,6 +195,7 @@ class Store {
     this.#stashId++
     this.stash = this.stashFiles = this.stashFile = this.stashDiff = null
     this.commits = commits ?? []
+    this.allBranches = all
     this.allLoaded = this.commits.length < PAGE
     this.conflict = null
     this.#choices = {}
@@ -225,11 +233,15 @@ class Store {
   }
 
   async #reloadHistory() {
-    const repo = this.repo!
+    const repo = this.repo
+    if (!repo) return
+    const id = ++this.#logId
+    const all = settings.values.allBranches
     try {
-      const count = Math.max(PAGE, this.commits.length)
-      const [commits, branches] = await Promise.all([api.Log(repo.path, 0, count), api.Branches(repo.path)])
-      if (repo !== this.repo) return
+      const count = all === this.allBranches ? Math.max(PAGE, this.commits.length) : PAGE
+      const [commits, branches] = await Promise.all([api.Log(repo.path, all, 0, count), api.Branches(repo.path)])
+      if (repo !== this.repo || id !== this.#logId) return
+      this.allBranches = all
       this.branches = branches ?? []
       if (!same(commits, this.commits)) this.commits = commits ?? []
       this.allLoaded = this.commits.length < count
@@ -238,13 +250,23 @@ class Store {
     }
   }
 
+  /** Shows every branch in History, or only the current one. */
+  async setAllBranches(allBranches: boolean) {
+    settings.set({ allBranches })
+    await this.#reloadHistory()
+    const [first] = this.commits
+    if (first && !this.commits.some((c) => c.hash === this.commit?.hash)) await this.selectCommit(first)
+  }
+
   async loadMoreCommits() {
     const repo = this.repo
+    const all = this.allBranches
+    const id = this.#logId
     if (!repo || this.allLoaded || this.#loadingLog) return
     this.#loadingLog = true
     try {
-      const next = (await api.Log(repo.path, this.commits.length, PAGE)) ?? []
-      if (repo !== this.repo) return
+      const next = (await api.Log(repo.path, all, this.commits.length, PAGE)) ?? []
+      if (repo !== this.repo || id !== this.#logId) return
       const seen = new Set(this.commits.map((c) => c.hash))
       this.commits = [...this.commits, ...next.filter((c) => !seen.has(c.hash))]
       this.allLoaded = next.length < PAGE
@@ -512,7 +534,7 @@ class Store {
     this.goingBack = false
     if (from !== this.repo) return
     if (stash) await this.#loadStashes()
-    await this.loadSteps()
+    await Promise.all([this.loadSteps(), this.#reloadHistory()])
     if (clash) {
       this.toast('Going back would overwrite changes you haven’t committed.', { label: 'Stash and go back', run: () => { if (from === this.repo) void this.goBack(step, true) } }, true)
     } else if (done) {
@@ -847,7 +869,7 @@ class Store {
     } finally {
       this.syncing = false
     }
-    await this.refresh()
+    await Promise.all([this.refresh(), this.#reloadHistory()]) // other branches may have moved too
     if (!worked && action === 'pull' && repo === this.repo && this.status?.ahead && this.status.behind) await this.#askHowToPull()
     return worked
   }
@@ -861,7 +883,7 @@ class Store {
     this.#fetchedAt.set(repo.path, Date.now())
     this.#fetching = Promise.resolve(api.Fetch(repo.path)).catch((e) => console.warn(e))
     await this.#fetching
-    await this.refresh()
+    await Promise.all([this.refresh(), this.#reloadHistory()])
   }
 
   togglePalette() {

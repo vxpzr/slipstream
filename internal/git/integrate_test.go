@@ -87,7 +87,7 @@ func TestMergeWithConflicts(t *testing.T) {
 
 	o, err = r.Continue(ctx)
 	outcome(t, "done", o, err)
-	log, err := r.Log(ctx, 0, 1)
+	log, err := r.Log(ctx, false, 0, 1)
 	must(t, err)
 	if len(log[0].Parents) != 2 || log[0].Subject != "Merge branch 'side'" || o.Before != old {
 		t.Fatalf("%+v %+v", log[0], o)
@@ -135,7 +135,7 @@ func TestAbortAndRebase(t *testing.T) {
 	must(t, r.ResolveWhole(ctx, "gone", true))
 	o, err = r.Continue(ctx)
 	outcome(t, "done", o, err)
-	log, err := r.Log(ctx, 0, 5)
+	log, err := r.Log(ctx, false, 0, 5)
 	must(t, err)
 	if o.Before != old || len(log) != 3 || log[0].Subject != "main work" || log[1].Subject != "side work" || disk(t, r, "gone") != "(none)" {
 		t.Fatalf("%+v %+v", o, log)

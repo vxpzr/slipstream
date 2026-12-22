@@ -29,17 +29,27 @@ func checkHash(hash string) error {
 	return nil
 }
 
-// Log lists commits reachable from HEAD, newest first.
-func (r *Repo) Log(ctx context.Context, skip, limit int) ([]Commit, error) {
-	if !r.hasHead(ctx) {
+// Log lists the current branch's commits, or every branch's, newest first.
+func (r *Repo) Log(ctx context.Context, all bool, skip, limit int) ([]Commit, error) {
+	what := []string{}
+	if r.hasHead(ctx) {
+		what = append(what, "HEAD")
+	}
+	if all {
+		// By time alone, a commit could come before one that was built on it in the same
+		// second. That matters more here, where branches start in the middle of others.
+		what = append(what, "--branches", "--remotes", "--date-order")
+	}
+	if len(what) == 0 {
 		return []Commit{}, nil
 	}
-	return r.log(ctx, skip, limit, "HEAD")
+	return r.log(ctx, skip, limit, what...)
 }
 
-func (r *Repo) log(ctx context.Context, skip, limit int, what string) ([]Commit, error) {
-	res, err := r.read(ctx, "log", "-z", "--no-show-signature", "--format="+logFormat,
-		"--skip="+strconv.Itoa(max(skip, 0)), "--max-count="+strconv.Itoa(max(limit, 1)), what, "--")
+func (r *Repo) log(ctx context.Context, skip, limit int, what ...string) ([]Commit, error) {
+	args := []string{"log", "-z", "--no-show-signature", "--format=" + logFormat,
+		"--skip=" + strconv.Itoa(max(skip, 0)), "--max-count=" + strconv.Itoa(max(limit, 1))}
+	res, err := r.read(ctx, append(append(args, what...), "--")...)
 	if err != nil {
 		return nil, err
 	}

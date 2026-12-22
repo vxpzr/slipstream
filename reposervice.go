@@ -337,8 +337,8 @@ func (s *RepoService) UndoCommit(ctx context.Context, repo, hash string) error {
 	})
 }
 
-func (s *RepoService) Log(ctx context.Context, repo string, skip, limit int) ([]git.Commit, error) {
-	return with(s, repo, func(r *git.Repo) ([]git.Commit, error) { return r.Log(ctx, skip, limit) })
+func (s *RepoService) Log(ctx context.Context, repo string, all bool, skip, limit int) ([]git.Commit, error) {
+	return with(s, repo, func(r *git.Repo) ([]git.Commit, error) { return r.Log(ctx, all, skip, limit) })
 }
 
 func (s *RepoService) CommitFiles(ctx context.Context, repo, hash string) ([]git.File, error) {

@@ -41,6 +41,8 @@ That top right button always shows the next useful step: Fetch, Pull, Push or Pu
 
 **Throw changes away:** point at a file and click the arrow beside it. Slipstream keeps a copy for 30 days. To get the latest one back, press `Ctrl` `K` and choose **Bring back the last discarded changes**.
 
+**See how branches fit together:** **History** draws them as coloured lines, with your current branch always on the left. Click the branch button beside **Timeline** to switch between your branch and all of them.
+
 **Undo almost anything:** open **History** > **Timeline**, or press `Ctrl` `Shift` `H`. It lists your commits, merges, rebases, pulls and branch changes, even ones made in a terminal. Pick one and click **Go back to before this**. Changes you haven't committed are never overwritten, and going back can be undone too. It remembers 30 days, and only changes your computer, not GitHub.
 
 **Keep secrets out:** if a commit looks like it holds a password or key, or a file too big for GitHub, Slipstream asks before saving it. The check happens on your computer. It knows the common kinds, so still look for yourself. You can turn it off in **Settings** > **General**.
@@ -89,7 +91,7 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | Stash changes for later | |
 | Merge, rebase and fix conflicts | |
 | Clone and fork repositories | |
-| Browse history | |
+| Browse history, with a branch graph | |
 | Create and switch branches | |
 | Fetch, pull, push and publish | |
 | Sign in to GitHub | |

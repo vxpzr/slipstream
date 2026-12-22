@@ -19,6 +19,7 @@ type Settings struct {
 	AutoUpdate  bool              `json:"autoUpdate"`
 	CheckCommit bool              `json:"checkCommit"` // look for secrets and large files first
 	AutoFetch   int               `json:"autoFetch"`   // minutes, 0 for never
+	AllBranches bool              `json:"allBranches"` // whether History shows every branch
 	MergeMethod string            `json:"mergeMethod"` // repo, merge, squash or rebase
 	Keys        map[string]string `json:"keys"`        // changed shortcuts only; empty means none
 }

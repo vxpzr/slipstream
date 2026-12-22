@@ -24,6 +24,7 @@
       ...(store.files().length ? [
         { key: 'stash', label: 'Stash all changes', hint: keys.label('stash'), icon: 'stash', run: () => void store.saveStash() },
       ] satisfies Choice[] : []),
+      { key: 'all-branches', label: store.allBranches ? 'Show only this branch in History' : 'Show all branches in History', icon: 'branch', run: () => { store.view = 'history'; store.onTimeline = false; void store.setAllBranches(!store.allBranches) } },
       { key: 'timeline', label: 'Undo something with the timeline', hint: keys.label('timeline'), icon: 'history', run: () => { store.view = 'history'; store.onTimeline = true } },
       { key: 'undo-discard', label: 'Bring back the last discarded changes', icon: 'undo', run: () => void store.undoDiscard() },
       ...(store.canJoin ? [

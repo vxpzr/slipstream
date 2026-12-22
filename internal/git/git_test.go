@@ -72,7 +72,7 @@ func TestOpenRejectsPlainFolder(t *testing.T) {
 
 func TestFirstCommitStageAndUnstage(t *testing.T) {
 	r := newRepo(t)
-	if log, err := r.Log(ctx, 0, 10); err != nil || len(log) != 0 {
+	if log, err := r.Log(ctx, false, 0, 10); err != nil || len(log) != 0 {
 		t.Fatalf("empty repo log: %v %v", log, err)
 	}
 	// Names that would break naive quoting or match as a glob.
@@ -95,7 +95,7 @@ func TestFirstCommitStageAndUnstage(t *testing.T) {
 	}
 	_, err := r.Commit(ctx, "# keep hash", "body line")
 	must(t, err)
-	log, err := r.Log(ctx, 0, 10)
+	log, err := r.Log(ctx, false, 0, 10)
 	must(t, err)
 	if len(log) != 1 || log[0].Subject != "# keep hash" || log[0].Body != "body line" {
 		t.Fatalf("%+v", log)
@@ -262,5 +262,27 @@ func TestBranches(t *testing.T) {
 	}
 	if r.CreateBranch(ctx, "--orphan") == nil {
 		t.Fatal("accepted an option as a branch name")
+	}
+}
+
+func TestLogOfEveryBranch(t *testing.T) {
+	r := newRepo(t)
+	if log, err := r.Log(ctx, true, 0, 10); err != nil || len(log) != 0 {
+		t.Fatalf("empty: %v %v", log, err)
+	}
+	write(t, r, "f", "1\n")
+	base := commit(t, r, "base", "f")
+	must(t, r.CreateBranch(ctx, "side"))
+	write(t, r, "s", "s\n")
+	side := commit(t, r, "side", "s")
+	must(t, r.SwitchBranch(ctx, "main", false))
+	write(t, r, "f", "stashed\n")
+	must(t, r.StashSave(ctx, "")) // not a branch
+	for all, want := range map[bool]int{false: 1, true: 2} {
+		log, err := r.Log(ctx, all, 0, 10)
+		must(t, err)
+		if len(log) != want || log[want-1].Hash != base || all && (log[0].Hash != side || log[0].Parents[0] != base) {
+			t.Fatalf("all %v: %+v", all, log)
+		}
 	}
 }

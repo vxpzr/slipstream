@@ -10,7 +10,7 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 class SettingsStore {
   // Used only if the saved settings cannot be read. settings.go holds the real defaults.
   values = $state.raw<Settings>({
-    theme: 'system', motion: 'system', codeSize: 12, tabSize: 4, ligatures: true, reopenLast: true, autoUpdate: true, checkCommit: true, autoFetch: 0, mergeMethod: 'repo', keys: {},
+    theme: 'system', motion: 'system', codeSize: 12, tabSize: 4, ligatures: true, reopenLast: true, autoUpdate: true, checkCommit: true, autoFetch: 0, allBranches: false, mergeMethod: 'repo', keys: {},
   })
   #saving: Promise<unknown> = Promise.resolve()
 

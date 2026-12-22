@@ -1,17 +1,20 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import DiffPane from '../lib/DiffPane.svelte'
+  import Graph from '../lib/Graph.svelte'
   import FileRow from '../lib/FileRow.svelte'
   import Icon from '../lib/Icon.svelte'
   import MotionList from '../lib/MotionList.svelte'
   import Swap from '../lib/Swap.svelte'
   import Tabs from '../lib/Tabs.svelte'
   import Timeline from '../lib/Timeline.svelte'
+  import { layout } from '../lib/graph'
   import { appear } from '../lib/motion'
   import { store } from '../lib/store.svelte'
   import { ago } from '../lib/time'
 
-  const items = $derived(store.commits.map((commit) => ({ key: commit.hash, height: 54, commit })))
+  const spots = $derived(layout(store.commits, store.status?.head ?? ''))
+  const items = $derived(store.commits.map((commit, i) => ({ key: commit.hash, height: 54, commit, spot: spots[i] })))
   const files = $derived(store.commitFiles?.files.map((file) => ({ key: `${store.commitFiles!.hash}:${file.path}`, height: 30, file })) ?? [])
 
   $effect(() => {
@@ -44,6 +47,10 @@
 <div class="tabs">
   <Tabs label="History" value={store.onTimeline ? 'timeline' : 'commits'} onchange={(key) => (store.onTimeline = key === 'timeline')}
     options={[{ key: 'commits', label: 'Commits' }, { key: 'timeline', label: 'Timeline' }]} />
+  {#if !store.onTimeline}
+    <button class={['every', { on: store.allBranches }]} aria-pressed={store.allBranches} aria-label="Show all branches" transition:appear
+      title={store.allBranches ? 'Show only this branch' : 'Show all branches'} onclick={() => store.setAllBranches(!store.allBranches)}><Icon name="branch" /></button>
+  {/if}
 </div>
 <div class="body">
 <Swap value={store.onTimeline} id={String}>
@@ -55,18 +62,25 @@
 {:else}
   <div class="view">
     <section class="side">
-      <MotionList {items} selected={store.commit?.hash ?? null} label="Commits" anchored
+      <Swap value={{ all: store.allBranches, items }} id={(v) => String(v.all)} duration={160}>
+      {#snippet children(v)}
+      <MotionList items={v.items} selected={store.commit?.hash ?? null} label="Commits" anchored
         onselect={(i) => store.selectCommit(i.commit)} onend={() => store.loadMoreCommits()}>
-        {#snippet row({ commit })}
+        {#snippet row({ commit, spot })}
           <div class="commit">
+            <Graph {spot} height={54} />
+            <div class="text">
             <div class="line">
               <span class="truncate subject">{commit.subject}</span>
-              {#each (commit.refs ?? []).filter((r) => r !== 'HEAD' && !r.endsWith('/HEAD')).slice(0, 2) as ref}<span class="ref truncate">{refName(ref)}</span>{/each}
+              {#each (commit.refs ?? []).filter((r) => r !== 'HEAD' && !r.endsWith('/HEAD')).slice(0, 2) as ref}<span class="ref truncate g{spot.color % 7}" title={refName(ref)}>{refName(ref)}</span>{/each}
             </div>
             <div class="muted truncate">{commit.author}, {ago(commit.time)}</div>
+            </div>
           </div>
         {/snippet}
       </MotionList>
+      {/snippet}
+      </Swap>
     </section>
     <section class="detail" bind:clientHeight={room}>
       <div class={['about', { cut: long && !expanded }]} style:height="{aboutHeight}px">
@@ -108,14 +122,18 @@
 
 <style>
   .page { position: relative; height: 100%; }
-  .tabs { position: absolute; z-index: 1; top: 10px; left: 12px; width: 305px; }
+  .tabs { position: absolute; z-index: 1; top: 10px; left: 12px; width: 268px; }
+  .every { position: absolute; top: 0; left: 275px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); transition: background var(--quick), color var(--quick); }
+  .every:hover { color: var(--text); background: color-mix(in srgb, var(--text), transparent 94%); }
+  .every.on { color: var(--accent); background: var(--accent-soft); }
   .body { height: 100%; }
   .view { height: 100%; display: flex; }
   .side { width: 330px; flex: none; padding: 46px 0 6px; border-right: 1px solid var(--line); }
-  .commit { height: 100%; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+  .commit { height: 100%; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .text { flex: 1; min-width: 0; }
   .line { display: flex; align-items: center; gap: 6px; }
   .subject { flex: 1; min-width: 0; font-weight: 500; }
-  .ref { flex: none; max-width: 110px; padding: 0 6px; border-radius: 4px; font-size: 11px; color: var(--accent); background: var(--accent-soft); }
+  .ref { flex: none; max-width: 110px; padding: 0 6px; border-radius: 4px; font-size: 11px; color: var(--c); background: color-mix(in srgb, var(--c), transparent 87%); }
   .detail { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .about { position: relative; flex: none; box-sizing: content-box; border-bottom: 1px solid var(--line); transition: height var(--move) var(--ease); }
   /* Fades the last lines of a preview, so it is clear there is more. */
