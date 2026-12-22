@@ -24,7 +24,7 @@ Pick your download from the [latest release](https://github.com/vxpzr/slipstream
 
 **On a Mac:** open the file and drag Slipstream into Applications. The first time you open it, macOS will block it, because the app isn't signed with Apple yet. Go to **System Settings** > **Privacy & Security**, scroll down and click **Open Anyway**. If macOS offers to install its developer tools, say yes, because they include Git. You need macOS 12 or newer.
 
-**Updates:** Slipstream updates itself. It checks GitHub when it opens, and if you've already started working, it shows a **Restart to update** button and waits for you. On a Mac it needs to be in your Applications folder, and version 0.1.0 can't do this yet, so download the next version by hand. The standalone version only tells you when there's a new version to download. You can check by hand, or turn this off, in **Settings** > **About**.
+**Updates:** Slipstream updates itself. It checks GitHub when it opens, and if you've already started working, it shows a **Restart to update** button and waits for you. On a Mac it needs to be in your Applications folder, and if you have version 0.1.0, download the latest one by hand first. The standalone version only tells you when there's a new version to download. You can check by hand, or turn this off, in **Settings** > **About**.
 
 **To remove it:** on Windows, go to **Settings** > **About** and click **Uninstall**. On a Mac, drag it from Applications to the Bin. Your repositories and settings stay.
 
