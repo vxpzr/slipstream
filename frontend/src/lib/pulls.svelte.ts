@@ -115,6 +115,11 @@ export class Pulls {
     }
   }
 
+  /** Makes the next opening start over, for a repository whose place on GitHub changed. */
+  forget() {
+    this.#key = ''
+  }
+
   refreshIfStale() {
     if (this.slug && Date.now() - this.#loadedAt > STALE_MS) void this.refresh()
   }

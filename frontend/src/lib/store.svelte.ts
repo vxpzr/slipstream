@@ -2,6 +2,9 @@ import { AccountService, FixService, PullService, RepoService as api } from '../
 import type { Account, Fix, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
 import type { Branch, Commit, Conflict, Diff, DiffLine, File, Finding, Outcome, Return, Slug, Stash, Status, Step, TidyGroup } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
+import { builds } from './builds.svelte'
+import { pulls } from './pulls.svelte'
+import { search } from './search.svelte'
 import { settings } from './settings.svelte'
 import { updates } from './updates.svelte'
 
@@ -44,6 +47,10 @@ class Store {
   forking = $state.raw<{ from: Slug; push: boolean } | null>(null)
   makingFork = $state(false)
   cloning = $state.raw({ open: false, busy: false })
+  /** Open while making a repository, in a folder that was picked or in a new one. */
+  creating = $state.raw<{ folder: string } | null>(null)
+  /** Whether the window that puts this repository on GitHub is open. */
+  publishing = $state(false)
 
   stashes = $state.raw<Stash[]>([])
   /** The open stash. While there is one, it is shown in place of the selected file. */
@@ -100,7 +107,7 @@ class Store {
       const repo = await api.InitialRepo()
       if (repo) await this.#show(repo)
     } catch (e) {
-      this.fail(e)
+      this.#notOpened(e)
     }
     await updates.start()
     this.recents = (await api.Recents().catch(() => [])) ?? []
@@ -125,7 +132,7 @@ class Store {
       const repo = await api.OpenRepo(path)
       if (repo) await this.#show(repo)
     } catch (e) {
-      this.fail(e)
+      this.#notOpened(e)
     }
   }
 
@@ -134,8 +141,15 @@ class Store {
       const repo = await api.PickRepo()
       if (repo) await this.#show(repo)
     } catch (e) {
-      this.fail(e)
+      this.#notOpened(e)
     }
+  }
+
+  /** A folder that doesn't use Git can start to. */
+  #notOpened(e: unknown) {
+    const folder = /^(.+) is not a Git repository$/.exec(message(e))?.[1]
+    if (folder) this.creating = { folder }
+    else this.fail(e)
   }
 
   /** Whether a repository can be closed right now. */
@@ -193,6 +207,7 @@ class Store {
     this.#commitDiffId++
     if (!this.repo) this.view = 'changes' // settings can be open before any repository is
     this.repo = repo
+    search.clear()
     this.status = status
     this.branches = branches ?? []
     this.stashes = stashes ?? []
@@ -812,15 +827,17 @@ class Store {
     }
   }
 
-  async selectCommit(commit: Commit, path?: string) {
+  /** Opens a commit, at one of its files if there is a wish for one. */
+  async selectCommit(commit: Commit, path?: string | PromiseLike<string>) {
     const repo = this.repo!
     const id = ++this.#commitId
     this.commit = commit
     try {
-      const files = (await api.CommitFiles(repo.path, commit.hash)) ?? []
+      const [list, want] = await Promise.all([api.CommitFiles(repo.path, commit.hash), path])
       if (id !== this.#commitId) return
+      const files = list ?? []
       this.commitFiles = { hash: commit.hash, files }
-      const first = files.find((f) => f.path === path) ?? files[0]
+      const first = files.find((f) => f.path === want) ?? files[0]
       if (first) await this.selectCommitFile(first)
       else this.commitFile = this.commitDiff = null
     } catch (e) {
@@ -900,14 +917,44 @@ class Store {
   }
 
   /** The one sync button: what it should do right now. */
-  get sync(): { label: string; action: 'fetch' | 'pull' | 'push'; count: number; enabled: boolean } {
+  get sync(): { label: string; action: 'fetch' | 'pull' | 'push' | 'publish'; count: number; enabled: boolean } {
     const s = this.status
     if (s?.operation) return { label: 'Fetch', action: 'fetch', count: 0, enabled: s.hasRemote }
-    if (!s?.hasRemote) return { label: 'No remote', action: 'fetch', count: 0, enabled: false }
+    if (!s?.hasRemote) return { label: 'Publish', action: 'publish', count: 0, enabled: !!s }
     if (s.branch && s.head && !s.upstream) return { label: 'Publish branch', action: 'push', count: 0, enabled: true }
     if (s.behind > 0) return { label: 'Pull', action: 'pull', count: s.behind, enabled: true }
     if (s.ahead > 0) return { label: 'Push', action: 'push', count: s.ahead, enabled: true }
     return { label: 'Fetch', action: 'fetch', count: 0, enabled: true }
+  }
+
+  /** Puts this repository on GitHub. Returns what went wrong, or nothing. */
+  async publish(owner: string, name: string, about: string, hidden: boolean): Promise<string> {
+    const repo = this.repo
+    if (!repo || this.syncing) return ''
+    this.syncing = true
+    let problem = ''
+    try {
+      const made = await PullService.Publish(repo.path, owner, name, about, hidden)
+      const page = `https://github.com/${made?.owner}/${made?.name}`
+      this.toast(`Published to ${made?.owner}/${made?.name}`, { label: 'View on GitHub', run: () => void PullService.OpenLink(page).catch((e) => this.fail(e)) })
+      this.publishing = false
+    } catch (e) {
+      problem = message(e)
+    }
+    this.syncing = false
+    await this.refresh()
+    if (repo !== this.repo) return ''
+    if (this.status?.hasRemote) {
+      // It has a home now, so its pull requests and builds can be looked up.
+      pulls.forget()
+      void builds.restart()
+      if (problem) {
+        this.publishing = false
+        this.toast(problem, undefined, true)
+        return ''
+      }
+    }
+    return problem
   }
 
   /** Returns whether it worked. */

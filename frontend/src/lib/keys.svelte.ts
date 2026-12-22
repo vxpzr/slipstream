@@ -1,6 +1,7 @@
 import { builds } from './builds.svelte'
 import { inbox } from './inbox.svelte'
 import { pulls } from './pulls.svelte'
+import { search } from './search.svelte'
 import { settings } from './settings.svelte'
 import { store, type View } from './store.svelte'
 import { isMac } from './WindowControls.svelte'
@@ -16,11 +17,13 @@ export const commands: Command[] = [
   { id: 'palette', group: 'General', label: 'Search commands', standard: 'Mod+K', run: () => store.togglePalette() },
   { id: 'open', group: 'General', label: 'Open a repository', standard: 'Mod+O', run: () => void store.pickRepo() },
   { id: 'clone', group: 'General', label: 'Clone a repository', standard: 'Mod+Shift+O', run: () => (store.cloning = { open: true, busy: false }) },
+  { id: 'new', group: 'General', label: 'New repository', standard: 'Mod+N', run: () => (store.creating = { folder: '' }) },
   { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true); void builds.refresh() } },
   { id: 'settings', group: 'General', label: 'Settings', standard: 'Mod+Comma', run: show('settings') },
   { id: 'inbox', group: 'Go to', label: 'Inbox', standard: 'Mod+1', run: show('inbox') },
   { id: 'changes', group: 'Go to', label: 'Changes', standard: 'Mod+2', run: show('changes') },
   { id: 'history', group: 'Go to', label: 'History', standard: 'Mod+3', run: () => { store.view = 'history'; store.tab = 'commits' } },
+  { id: 'search', group: 'Go to', label: 'Search history', standard: 'Mod+F', run: () => search.open() },
   { id: 'timeline', group: 'Go to', label: 'Timeline', standard: 'Mod+Shift+H', run: () => { store.view = 'history'; store.tab = 'timeline' } },
   { id: 'tidy', group: 'Go to', label: 'Tidy commits', standard: 'Mod+Shift+E', run: () => { store.view = 'history'; store.tab = 'tidy' } },
   { id: 'pulls', group: 'Go to', label: 'Pull requests', standard: 'Mod+4', run: show('pulls') },

@@ -3,6 +3,7 @@
   import { appear, grow } from './motion'
   import Picker, { type Choice } from './Picker.svelte'
   import { pulls } from './pulls.svelte'
+  import { search } from './search.svelte'
   import { store } from './store.svelte'
   import { work } from './work.svelte'
 
@@ -34,6 +35,9 @@
         { key: 'merge', label: `Merge a branch into ${store.status!.branch}`, hint: keys.label('join'), icon: 'pulls', run: () => (store.combining = 'merge') },
         { key: 'rebase', label: `Rebase ${store.status!.branch} onto another branch`, icon: 'pulls', run: () => (store.combining = 'rebase') },
       ] satisfies Choice[] : []),
+      ...(store.status && !store.status.hasRemote ? [{ key: 'publish', label: 'Publish to GitHub…', icon: 'push', run: () => (store.publishing = true) } satisfies Choice] : []),
+      { key: 'search', label: 'Search history', hint: keys.label('search'), icon: 'search', run: () => search.open() },
+      { key: 'new', label: 'New repository…', hint: keys.label('new'), icon: 'plus', run: () => (store.creating = { folder: '' }) },
       { key: 'clone', label: 'Clone a repository…', hint: keys.label('clone'), icon: 'pull', run: () => (store.cloning = { open: true, busy: false }) },
       { key: 'open', label: 'Open a repository…', hint: keys.label('open'), icon: 'folder', run: () => void store.pickRepo() },
       store.account
@@ -50,7 +54,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" transition:appear={{ duration: 140 }} onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="panel" role="dialog" aria-modal="true" aria-label="Commands" transition:grow>
-    <Picker {choices} placeholder="Type a command, branch or repository" onpick={onclose} height={340} />
+    <Picker {choices} placeholder="Type a command, branch or repository" onpick={onclose} height={340}
+      extra={(text) => ({ key: 'look', label: `Search history for “${text}”`, icon: 'search', run: () => search.open(text) })} />
   </div>
 </div>
 

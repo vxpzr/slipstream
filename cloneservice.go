@@ -40,15 +40,39 @@ func (s *RepoService) PickFolder(start string) (string, error) {
 		SetTitle("Choose where to put it").SetDirectory(start).PromptForSingleSelection()
 }
 
+// newFolder is where something called name goes inside parent.
+func newFolder(parent, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\:*?"<>|`) || !filepath.IsLocal(name) {
+		return "", errors.New("That folder name can't be used.")
+	}
+	if !filepath.IsAbs(parent) {
+		return "", errors.New("Choose a folder to put it in.")
+	}
+	return filepath.Join(parent, name), nil
+}
+
+// Create makes a new repository, or turns a folder that has files into one, and opens it.
+func (s *RepoService) Create(ctx context.Context, parent, name string, readme bool, ignore string) (*RepoInfo, error) {
+	dir, err := newFolder(parent, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := git.Init(ctx, dir, readme, ignore); err != nil {
+		return nil, err
+	}
+	return s.OpenRepo(ctx, dir)
+}
+
+// IgnoreKinds lists the kinds of project that Create has a .gitignore for.
+func (s *RepoService) IgnoreKinds() []string { return git.IgnoreKinds() }
+
 // Clone copies a repository into a new folder and opens it. There is only one at a
 // time. It returns nil if it was cancelled.
 func (s *RepoService) Clone(ctx context.Context, address, parent, name string) (*RepoInfo, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\:*?"<>|`) || !filepath.IsLocal(name) {
-		return nil, errors.New("That folder name can't be used.")
-	}
-	if !filepath.IsAbs(parent) {
-		return nil, errors.New("Choose a folder to put it in.")
+	dir, err := newFolder(parent, name)
+	if err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -65,8 +89,7 @@ func (s *RepoService) Clone(ctx context.Context, address, parent, name string) (
 		s.mu.Unlock()
 	}()
 
-	dir := filepath.Join(parent, name)
-	err := git.Clone(ctx, address, dir, func(step string, percent int) {
+	err = git.Clone(ctx, address, dir, func(step string, percent int) {
 		s.mu.Lock()
 		s.clone = CloneState{Step: step, Percent: percent}
 		s.mu.Unlock()

@@ -27,7 +27,7 @@
   import { settings } from './settings.svelte'
   import type { Diff, DiffLine } from './store.svelte'
 
-  let { diff, path, notes, pick }: { diff: Diff; path: string; notes?: Notes; pick?: Pick } = $props()
+  let { diff, path, notes, pick, find = '' }: { diff: Diff; path: string; notes?: Notes; pick?: Pick; /** Text to go to and mark. */ find?: string } = $props()
 
   const kinds: Record<string, string> = { '+': 'add', '-': 'del', '@': 'hunk', '\\': 'note' }
   const LINE = $derived(settings.lineHeight)
@@ -85,6 +85,13 @@
     untrack(() => {
       if (box && (at < box.scrollTop || at > box.scrollTop + box.clientHeight - 160)) box.scrollTop = Math.max(0, at - box.clientHeight / 3)
     })
+  })
+
+  const has = (l: DiffLine) => find !== '' && (l.k === '+' || l.k === '-') && l.t.toLowerCase().includes(find.toLowerCase())
+  $effect(() => {
+    if (!box || !find) return
+    const at = lines.findIndex(has) * untrack(() => LINE)
+    if (at > 0) box.scrollTop = Math.max(0, at - box.clientHeight / 3)
   })
 
   const changed = (l?: DiffLine) => l?.k === '+' || l?.k === '-'
@@ -162,7 +169,7 @@
       <div class={['window', { inking }]} style:transform="translateY({from * LINE}px)">
         {#each shown as line, i (from + i)}
           <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
-          <div class={['line', kinds[line.k], { pickable: pick && changed(line), picked: pick?.picked.has(from + i) }]}
+          <div class={['line', kinds[line.k], { pickable: pick && changed(line), picked: pick?.picked.has(from + i), found: has(line) }]}
             onpointerdown={(e) => changed(line) && start(e, from + i)} onpointerenter={() => drag && extend(from + i)}>
             <span class="num">{line.o || ''}</span><span class="num">{line.n || ''}</span><span
               class="sign">{line.k === '+' ? '+' : line.k === '-' ? '−' : ''}{#if notes && line.k !== '@' && line.k !== '\\'}{const n = $derived(total(line))}<button
@@ -213,6 +220,7 @@
   .acts { position: sticky; right: 14px; margin-left: auto; display: flex; gap: 14px; font: 12px/var(--code-line) var(--sans); }
   .acts button { color: var(--muted); transition: color var(--quick); }
   .acts button:hover { color: var(--accent); }
+  .found .text { background: color-mix(in srgb, var(--accent), transparent 72%); border-radius: 3px; }
   .hunk { background: var(--panel); color: var(--muted); }
   .note { color: var(--muted); font-style: italic; }
 </style>

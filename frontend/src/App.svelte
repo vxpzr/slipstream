@@ -10,7 +10,9 @@
   import Icon from './lib/Icon.svelte'
   import MergeDialog from './lib/MergeDialog.svelte'
   import NewPull from './lib/NewPull.svelte'
+  import NewRepo from './lib/NewRepo.svelte'
   import Palette from './lib/Palette.svelte'
+  import Publish from './lib/Publish.svelte'
   import Sidebar from './lib/Sidebar.svelte'
   import SignIn from './lib/SignIn.svelte'
   import Swap from './lib/Swap.svelte'
@@ -52,9 +54,9 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing) return
     if (store.palette && command.id !== 'palette') return
-    if (!store.repo && !['open', 'clone', 'settings'].includes(command.id)) return
+    if (!store.repo && !['open', 'new', 'clone', 'settings'].includes(command.id)) return
     e.preventDefault()
     if (!e.repeat) command.run()
   }
@@ -101,6 +103,7 @@
                 Choose any folder on this computer that uses Git.
                 <button class="btn primary first" onclick={() => store.pickRepo()}>Open repository</button>
                 <button class="btn second" onclick={() => (store.cloning = { open: true, busy: false })}>Clone from GitHub</button>
+                <button class="btn second" onclick={() => (store.creating = { folder: '' })}>New repository</button>
               </div>
               <button class="corner gear" aria-label="Settings" title="Settings" onclick={() => (store.view = 'settings')}><Icon name="settings" /></button>
               <div class="update"><UpdateButton /></div>
@@ -120,6 +123,8 @@
 {#if store.guard}<Guard />{/if}
 {#if work.asking}<WorkDialog ask={work.asking} />{/if}
 {#if store.cloning.open}<Clone />{/if}
+{#if store.creating}<NewRepo folder={store.creating.folder} />{/if}
+{#if store.publishing}<Publish />{/if}
 {#if store.palette}<Palette />{/if}
 {#if store.fixing}{#key store.fixing}<FixDialog fix={store.fixing} />{/key}{/if}
 {#if agents.asks.length}{#key agents.asks[0].id}<AgentAsk ask={agents.asks[0]} more={agents.asks.length - 1} />{/key}{/if}

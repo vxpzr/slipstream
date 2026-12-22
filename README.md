@@ -30,12 +30,18 @@ Pick your download from the [latest release](https://github.com/vxpzr/slipstream
 
 ## How to use it
 
-1. Click **Open repository** and choose a folder that uses Git. If you have none yet, press `Ctrl` `Shift` `O` to clone one from GitHub.
+1. Click **Open repository** and choose a folder that uses Git. If you have none yet, press `Ctrl` `Shift` `O` to clone one from GitHub, or `Ctrl` `N` to start a new one.
 2. In **Changes**, tick the files you want to save.
 3. Write a short summary and click **Commit**.
 4. Click the button in the top right to **Push** your work.
 
 That top right button always shows the next useful step: Fetch, Pull, Push or Publish.
+
+**Start something new:** press `Ctrl` `N`, give it a name and click **Create**. If you open a folder that doesn't use Git yet, Slipstream offers to set it up and leaves your files alone. Click **Publish** in the top right to put it on GitHub. It's private unless you choose **Public**.
+
+**Find anything in your history:** press `Ctrl` `F` and type part of a message, a person, a file name or a commit ID. Choose **Changed lines** to find when some code was added or removed. It looks through every branch.
+
+**Compare pictures:** pick a changed image to see it before and after, side by side, with a slider or by fading between them. For SVG files, the picture button switches between the drawing and its code.
 
 **Commit part of a file:** click a line number, or drag over several, then click **Stage**.
 
@@ -80,7 +86,9 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | `Ctrl` `5` | Builds |
 | `Ctrl` `Shift` `E` | Tidy commits |
 | `Ctrl` `Shift` `H` | Timeline, to undo things |
+| `Ctrl` `F` | Search history |
 | `Ctrl` `O` | Open a repository |
+| `Ctrl` `N` | New repository |
 | `Ctrl` `Shift` `O` | Clone a repository |
 | `Ctrl` `Shift` `M` | Merge or rebase |
 | `Ctrl` `Enter` | Commit, or send a comment |
@@ -108,6 +116,9 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | Stash changes for later | |
 | Merge, rebase and fix conflicts | |
 | Clone and fork repositories | |
+| Create repositories and publish them to GitHub | |
+| Search the history of every branch, by message, person, file or code | |
+| Compare images side by side, with a slider or by fading | |
 | Browse history, with a branch graph | |
 | Create and switch branches | |
 | Fetch, pull, push and publish | |

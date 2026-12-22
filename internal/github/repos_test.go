@@ -3,7 +3,9 @@ package github
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,5 +47,40 @@ func TestParent(t *testing.T) {
 	c = signedIn(t, reply(`{}`))
 	if p, err := c.Parent(t.Context(), git.Slug{Owner: "sam", Name: "app"}); err != nil || p != nil {
 		t.Fatalf("%v %v", p, err)
+	}
+}
+
+func TestNewRepo(t *testing.T) {
+	var got []string
+	c := signedIn(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `[{"login":"club"}]`)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		got = append(got, r.URL.Path+" "+string(body))
+		if strings.Contains(string(body), "taken") {
+			w.WriteHeader(422)
+			fmt.Fprint(w, `{"message":"Repository creation failed.","errors":[{"message":"name already exists on this account"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"name":"my-shop","owner":{"login":"me"}}`)
+	})
+	c.Store.(*memStore).creds.User.Login = "me"
+	owners, err := c.Owners(t.Context())
+	if err != nil || strings.Join(owners, " ") != "me club" {
+		t.Errorf("%v %v", owners, err)
+	}
+	for _, owner := range owners {
+		if s, err := c.NewRepo(t.Context(), owner, "my-shop", "Tea", true); err != nil || s.Name != "my-shop" {
+			t.Errorf("%v %v", s, err)
+		}
+	}
+	const sent = ` {"description":"Tea","name":"my-shop","private":true}`
+	if strings.Join(got, "|") != "/user/repos"+sent+"|/orgs/club/repos"+sent {
+		t.Errorf("%q", got)
+	}
+	if _, err := c.NewRepo(t.Context(), "me", "taken", "", false); err == nil || !strings.Contains(err.Error(), "already has a repository called taken") {
+		t.Error(err)
 	}
 }

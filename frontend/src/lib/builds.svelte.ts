@@ -52,6 +52,12 @@ class Builds {
     return states.includes('failed') ? 'failed' : states.some(going) ? 'running' : states.includes('passed') ? 'passed' : ''
   })
 
+  /** Starts over, for a repository whose place on GitHub changed. */
+  restart() {
+    this.#key = ''
+    return this.start(store.repo?.path ?? '', store.account?.login ?? '', store.status?.branch ?? '')
+  }
+
   /** Called whenever the repository, account or branch changes. */
   async start(repo: string, login: string, branch: string) {
     const key = `${login}|${repo}`

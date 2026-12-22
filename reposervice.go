@@ -353,6 +353,20 @@ func (s *RepoService) Log(ctx context.Context, repo string, all bool, skip, limi
 	return with(s, repo, func(r *git.Repo) ([]git.Commit, error) { return r.Log(ctx, all, skip, limit) })
 }
 
+// Search looks for commits on every branch by what was written about them or, with
+// code, by the lines they changed.
+func (s *RepoService) Search(ctx context.Context, repo, text string, code bool) (*git.Found, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Found, error) { return r.Search(ctx, text, code) })
+}
+
+func (s *RepoService) FoundIn(ctx context.Context, repo, hash, text string, code bool) (string, error) {
+	return with(s, repo, func(r *git.Repo) (string, error) { return r.FoundIn(ctx, hash, text, code) })
+}
+
+func (s *RepoService) Picture(ctx context.Context, repo, path, blob string) (*git.Picture, error) {
+	return with(s, repo, func(r *git.Repo) (*git.Picture, error) { return r.Picture(ctx, path, blob) })
+}
+
 func (s *RepoService) CommitFiles(ctx context.Context, repo, hash string) ([]git.File, error) {
 	return with(s, repo, func(r *git.Repo) ([]git.File, error) { return r.CommitFiles(ctx, hash) })
 }

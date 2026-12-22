@@ -46,6 +46,7 @@ var agentTools = map[string]func(*agentJob, context.Context) (string, error){
 	"push":              (*agentJob).push,
 	"open_pull_request": (*agentJob).openPullRequest,
 
+	"search_history":       (*agentJob).searchHistory,
 	"pull_request":         (*agentJob).pullRequest,
 	"pull_request_changes": (*agentJob).pullRequestChanges,
 	"rerun_build":          (*agentJob).rerunBuild,
@@ -226,6 +227,24 @@ func (j *agentJob) log(ctx context.Context) (string, error) {
 			fmt.Fprintf(&b, "  [%s]", strings.Join(c.Refs, ", "))
 		}
 		b.WriteString("\n")
+	}
+	return b.String(), nil
+}
+
+func (j *agentJob) searchHistory(ctx context.Context) (string, error) {
+	found, err := j.repo.Search(ctx, j.args.Text, j.args.Code)
+	if err != nil {
+		return "", err
+	}
+	if len(found.Hits) == 0 {
+		return "Nothing was found.", nil
+	}
+	var b strings.Builder
+	for _, c := range found.Hits {
+		fmt.Fprintf(&b, "%s  %s  %s  %s\n", c.Hash, when(c.Time), c.Author, c.Subject)
+	}
+	if found.Partial {
+		b.WriteString("There are more than these.\n")
 	}
 	return b.String(), nil
 }

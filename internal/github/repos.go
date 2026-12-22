@@ -2,9 +2,12 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/vxpzr/slipstream/internal/git"
@@ -38,6 +41,59 @@ func (c *Client) Repos(ctx context.Context) ([]RepoSummary, error) {
 		out = append(out, RepoSummary{Slug: git.Slug{Owner: x.Owner.Login, Name: x.Name}, Private: x.Private, Fork: x.Fork, About: x.Description, Pushed: x.PushedAt})
 	}
 	return out, nil
+}
+
+// Owners lists who the user can make a repository for: themselves, then their organizations.
+func (c *Client) Owners(ctx context.Context) ([]string, error) {
+	user, err := c.CurrentUser()
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, ErrSignedOut
+	}
+	var orgs []struct{ Login string }
+	if err := c.Get(ctx, "/user/orgs?per_page=100", &orgs); err != nil {
+		return nil, err
+	}
+	out := []string{user.Login}
+	for _, o := range orgs {
+		out = append(out, o.Login)
+	}
+	return out, nil
+}
+
+// NewRepo makes an empty repository. GitHub may adjust its name.
+func (c *Client) NewRepo(ctx context.Context, owner, name, about string, private bool) (*git.Slug, error) {
+	user, err := c.CurrentUser()
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, ErrSignedOut
+	}
+	path := "/user/repos"
+	if !strings.EqualFold(owner, user.Login) {
+		path = "/orgs/" + url.PathEscape(owner) + "/repos"
+	}
+	body, err := json.Marshal(map[string]any{"name": name, "description": about, "private": private})
+	if err != nil {
+		return nil, err
+	}
+	var made struct {
+		Name  string
+		Owner struct{ Login string }
+	}
+	if err := c.call(ctx, http.MethodPost, path, body, &made); err != nil {
+		if strings.Contains(err.Error(), "already exists") {
+			return nil, fmt.Errorf("%s already has a repository called %s. Choose another name.", owner, name)
+		}
+		return nil, err
+	}
+	if made.Name == "" || made.Owner.Login == "" {
+		return nil, errors.New("GitHub did not say what it made. Look on GitHub before trying again.")
+	}
+	return &git.Slug{Owner: made.Owner.Login, Name: made.Name}, nil
 }
 
 // Fork copies a repository to the user's account and waits until it can be used.

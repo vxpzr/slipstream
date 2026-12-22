@@ -396,6 +396,7 @@ type agentArgs struct {
 	Build       int64    `json:"build"`
 	AllJobs     bool     `json:"all_jobs"`
 	Text        string   `json:"text"`
+	Code        bool     `json:"code"`
 	Thread      string   `json:"conversation"`
 	Method      string   `json:"method"`
 	Choices     []string `json:"choices"`

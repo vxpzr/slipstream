@@ -42,9 +42,12 @@ type Diff struct {
 	Binary    bool       `json:"binary"`
 	Truncated bool       `json:"truncated"`
 	Note      string     `json:"note"`
+	// The contents on each side, for Picture. Empty when the file is not there.
+	OldBlob string `json:"oldBlob"`
+	NewBlob string `json:"newBlob"`
 }
 
-var diffFlags = []string{"--no-color", "--no-ext-diff", "--no-textconv", "-M"}
+var diffFlags = []string{"--no-color", "--no-ext-diff", "--no-textconv", "-M", "--full-index"}
 
 // Diff shows one file's staged or unstaged changes. Pass the Tag of the diff
 // already on screen as known to avoid sending the same lines again.
@@ -123,6 +126,10 @@ func parseDiff(res result) *Diff {
 		if parents == 0 {
 			if strings.HasPrefix(raw, "Binary files ") {
 				d.Binary = true
+			} else if ids, ok := strings.CutPrefix(raw, "index "); ok && !strings.Contains(ids, ",") {
+				ids, _, _ = strings.Cut(ids, " ")
+				before, after, _ := strings.Cut(ids, "..")
+				d.OldBlob, d.NewBlob = blobID(before), blobID(after)
 			}
 			continue
 		}

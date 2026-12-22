@@ -72,6 +72,8 @@ var Tools = []Tool{
 	{"log", "History", "Lists commits, newest first.",
 		schema(1, repo, field{"all_branches", "boolean", "Include every branch, not just the current one."},
 			field{"skip", "integer", "How many to skip, for reading further back."}, field{"limit", "integer", "How many to list. 20 if left out, and at most 100."}), look},
+	{"search_history", "Search history", "Finds commits on any branch by message, author, file name or commit ID. With code, finds the commits that added or removed some text, which can be slow.",
+		schema(2, repo, field{"text", "string", "What to look for."}, field{"code", "boolean", "Look in the changed lines instead."}), look},
 	{"show_commit", "Show a commit", "Shows a commit's message and changes.",
 		schema(2, repo, commit, field{"path", "string", "Only this file."}), look},
 	{"line_history", "Line history", "Says which commit each line of a file comes from, with uncommitted changes included.",

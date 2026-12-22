@@ -15,6 +15,7 @@
   const repoChoices = $derived<Choice[]>([
     ...store.recents.map((r): Choice => ({ key: r.path, label: r.name, hint: r.path, icon: 'repo', current: r.path === store.repo?.path, run: () => void store.openRepo(r.path) })),
     { key: 'open', label: 'Open a repository…', icon: 'folder', run: () => void store.pickRepo() },
+    { key: 'new', label: 'New repository…', icon: 'plus', run: () => (store.creating = { folder: '' }) },
     { key: 'clone', label: 'Clone a repository…', icon: 'pull', run: () => (store.cloning = { open: true, busy: false }) },
   ])
   const branchChoices = $derived([...store.branches.filter((b) => !b.taken).map((b): Choice => ({
@@ -24,9 +25,10 @@
     ...(store.canJoin ? [{ key: 'join', label: `Merge or rebase ${store.status!.branch}…`, icon: 'pulls', run: () => (store.combining = 'merge') } satisfies Choice] : [])])
   const branch = $derived(store.status?.branch || (store.status?.head ? (store.status.rebasing || `Detached at ${store.status.head.slice(0, 7)}`) : '…'))
   const sync = $derived(store.sync)
-  const face = $derived(store.syncing ? { ...sync, label: { fetch: 'Fetching', pull: 'Pulling', push: 'Pushing' }[sync.action], count: 0 } : sync)
+  const face = $derived(store.syncing ? { ...sync, label: { fetch: 'Fetching', pull: 'Pulling', push: 'Pushing', publish: 'Publishing' }[sync.action], count: 0 } : sync)
 
   async function press() {
+    if (sync.action === 'publish') return void (store.publishing = true)
     const fresh = sync.action === 'push' && !store.status?.upstream
     const name = store.status?.branch
     if (!(await store.runSync(sync.action)) || !fresh || !store.account || name === 'main' || name === 'master') return
@@ -57,7 +59,7 @@
     disabled={!sync.enabled || store.syncing} onclick={press}>
     <Swap value={face} id={(f) => f.label} y={6}>
       {#snippet children(f)}
-        <span class="face"><Icon name={f.action} />{f.label}{#if f.count}<b>{f.count}</b>{/if}</span>
+        <span class="face"><Icon name={f.action === 'publish' ? 'push' : f.action} />{f.label}{#if f.count}<b>{f.count}</b>{/if}</span>
       {/snippet}
     </Swap>
   </button>

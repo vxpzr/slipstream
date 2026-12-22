@@ -86,14 +86,14 @@ func environment(ctx context.Context, command string) []string {
 		literal = "0" // stash uses a pattern of its own to clear away new files
 	}
 	extra, _ := ctx.Value(envKey{}).([]string)
-	return append(append(append(os.Environ(), signIn(ctx, command)...), extra...),
+	return append(append(append(os.Environ(), signIn(ctx, command)...),
 		"GIT_TERMINAL_PROMPT=0", // there is no terminal to answer in
 		"GIT_OPTIONAL_LOCKS=0",  // background reads must not block the user's own commands
 		"GIT_LITERAL_PATHSPECS="+literal,
 		"GIT_EDITOR=:", // keep the messages Git suggests, because there is no editor to show
 		"GIT_SEQUENCE_EDITOR=:",
 		"LC_ALL=C",
-	)
+	), extra...)
 }
 
 func runWith(ctx context.Context, program, dir string, timeout time.Duration, stdin string, args ...string) (result, error) {
