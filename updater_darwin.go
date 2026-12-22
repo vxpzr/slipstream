@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -128,18 +129,24 @@ func tool(ctx context.Context, name string, args ...string) (string, error) {
 	return text, nil
 }
 
-// startNew opens the version that is now in place, which waits for this one to close.
+// startNew leaves a small script behind, which opens the version now in place once this
+// one has closed. If the two were ever open together, the Dock would show an icon for each.
 func startNew() error {
 	app := installedApp()
 	if app == "" {
 		return errors.New("the app is not installed")
 	}
-	args := []string{"-n", app}
+	const script = `pid=$1; shift
+for i in $(seq 200); do kill -0 "$pid" 2> /dev/null || break; sleep 0.05; done
+sleep 0.2
+exec /usr/bin/open -n "$@" --args --restarted "$pid"`
+	args := []string{"-c", script, "sh", strconv.Itoa(os.Getpid())}
 	if dir := os.Getenv("SLIPSTREAM_CONFIG_DIR"); dir != "" {
-		args = append([]string{"--env", "SLIPSTREAM_CONFIG_DIR=" + dir}, args...)
+		args = append(args, "--env", "SLIPSTREAM_CONFIG_DIR="+dir)
 	}
-	_, err := tool(context.Background(), "/usr/bin/open", append(args, "--args", "--restarted", strconv.Itoa(os.Getpid()))...)
-	return err
+	cmd := exec.Command("/bin/sh", append(args, app)...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // so it outlives this app
+	return cmd.Start()
 }
 
 // clearOldCopies removes what earlier updates moved aside.
