@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { Clipboard } from '@wailsio/runtime'
   import { flip } from 'svelte/animate'
+  import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { place, type MenuItem } from './menu'
   import AccountButton from './AccountButton.svelte'
   import UpdateButton from './UpdateButton.svelte'
+  import ContextMenu from './ContextMenu.svelte'
   import Icon from './Icon.svelte'
   import { inbox } from './inbox.svelte'
   import { MOVE, appear, ms } from './motion'
-  import { store, type View } from './store.svelte'
+  import { store, type RepoInfo, type View } from './store.svelte'
   import { isMac } from './WindowControls.svelte'
 
   const nav: { view: View; label: string }[] = [
@@ -16,6 +20,26 @@
   ]
   const at = $derived(nav.findIndex((n) => n.view === store.view))
   const changed = $derived(new Set(store.files().map((f) => f.path)).size)
+  let menu = $state.raw<{ repo: RepoInfo; x: number; y: number } | null>(null)
+  let page = $state('')
+  const folderName = isMac ? 'Finder' : 'File Explorer'
+
+  $effect(() => {
+    const repo = menu?.repo
+    page = ''
+    if (repo) void api.WebPage(repo.path).then((p) => { if (repo === menu?.repo) page = p }, () => {})
+  })
+
+  function items(repo: RepoInfo): MenuItem[] {
+    return [
+      { icon: 'repo', label: 'Open', disabled: repo.path === store.repo?.path, run: () => void store.openRepo(repo.path) },
+      { icon: 'folder', label: `Show in ${folderName}`, run: () => void api.ShowFolder(repo.path).catch((e) => store.fail(e)) },
+      { icon: 'external', label: 'View on GitHub', disabled: !page, run: () => void PullService.OpenLink(page).catch((e) => store.fail(e)) },
+      { icon: 'copy', label: 'Copy path', run: () => void Clipboard.SetText(repo.path).then(() => store.toast('Copied the path'), (e) => store.fail(e)) },
+      { icon: 'close', label: 'Remove', apart: true, disabled: !store.canForget(repo), run: () => void store.forget(repo) },
+    ]
+  }
+
   // Alphabetical, so a repository never moves out from under the pointer.
   const repos = $derived([...store.recents].sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path)))
 </script>
@@ -37,6 +61,7 @@
   <div class="repos">
     {#each repos as r (r.path)}
       <button class={["item", "repo", { on: r.path === store.repo?.path }]} title={r.path} onclick={() => store.openRepo(r.path)}
+        oncontextmenu={(e) => (menu = { repo: r, ...place(e) })}
         animate:flip={{ duration: ms(MOVE) }} in:appear>
         <Icon name="repo" /><span class="truncate">{r.name}</span>
       </button>
@@ -47,6 +72,9 @@
   <UpdateButton />
   <AccountButton />
 </nav>
+{#if menu}
+  {#key menu}<ContextMenu x={menu.x} y={menu.y} label={menu.repo.name} items={items(menu.repo)} onclose={() => (menu = null)} />{/key}
+{/if}
 
 <style>
   nav { width: 208px; flex: none; padding: 10px 8px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; --wails-draggable: drag; }

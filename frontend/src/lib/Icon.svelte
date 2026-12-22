@@ -18,6 +18,7 @@
     external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
     undo: 'M4 9h10a5.500 5.500 0 0 1 0 11H8M8 5 4 9l4 4',
     stash: 'M4 4h16v5H4zM5.500 9v11h13V9M10 13h4',
+    copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
     folder: 'M3 6h6l2 2.500h10V19H3z',
   }
   export type IconName = keyof typeof paths

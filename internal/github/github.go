@@ -28,7 +28,7 @@ var (
 
 // repo covers code, pull requests and notifications. read:org is for team review
 // requests. offline_access asks for tokens that expire and can be renewed.
-const scopes = "repo read:org offline_access"
+const scopes = "repo workflow read:org offline_access"
 
 const (
 	renewEarly  = 5 * time.Minute
@@ -131,6 +131,15 @@ func (c *Client) SignOut() error {
 	}
 	c.creds, c.loaded = nil, true
 	return nil
+}
+
+// Token is a working access token, or nothing if nobody is signed in.
+func (c *Client) Token(ctx context.Context) string {
+	token, err := c.token(ctx, "")
+	if err != nil {
+		return ""
+	}
+	return token
 }
 
 // token returns a working access token, renewing it if it is about to expire.

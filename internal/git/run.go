@@ -70,12 +70,12 @@ func run(ctx context.Context, dir string, timeout time.Duration, stdin string, a
 	return runWith(ctx, "git", dir, timeout, stdin, args...)
 }
 
-func environment(command string) []string {
+func environment(ctx context.Context, command string) []string {
 	literal := "1" // a file named "*.go" means that file
 	if command == "stash" {
 		literal = "0" // stash uses a pattern of its own to clear away new files
 	}
-	return append(os.Environ(),
+	return append(append(os.Environ(), signIn(ctx, command)...),
 		"GIT_TERMINAL_PROMPT=0", // there is no terminal to answer in
 		"GIT_OPTIONAL_LOCKS=0",  // background reads must not block the user's own commands
 		"GIT_LITERAL_PATHSPECS="+literal,
@@ -92,7 +92,7 @@ func runWith(ctx context.Context, program, dir string, timeout time.Duration, st
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 2 * time.Second
-	cmd.Env = environment(args[0])
+	cmd.Env = environment(ctx, args[0])
 	hideWindow(cmd)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
@@ -117,7 +117,7 @@ func runWith(ctx context.Context, program, dir string, timeout time.Duration, st
 		if msg == "" {
 			msg = strings.TrimSpace(res.out) // e.g. "nothing to commit" goes to stdout
 		}
-		return res, &Error{Args: args, Code: exit.ExitCode(), Stderr: msg}
+		return res, &Error{Args: args, Code: exit.ExitCode(), Stderr: explain(msg)}
 	}
 	return res, err
 }

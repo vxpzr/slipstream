@@ -120,6 +120,50 @@ class Store {
     }
   }
 
+  /** Whether a repository can be closed right now. */
+  canForget(repo: RepoInfo) {
+    return repo.path !== this.repo?.path || !(this.syncing || this.committing || this.joining || this.makingFork)
+  }
+
+  /** Takes a repository off the list. Its files stay where they are. */
+  async forget(repo: RepoInfo) {
+    if (!this.canForget(repo)) return
+    const open = repo.path === this.repo?.path
+    try {
+      const at = await api.Forget(repo.path)
+      this.recents = (await api.Recents()) ?? []
+      if (open) {
+        const next = this.recents[0]
+        if (next) await this.openRepo(next.path)
+        if (repo.path === this.repo?.path) this.#close()
+      }
+      this.toast(`Removed ${repo.name} from the list. Its files are still on your computer.`, {
+        label: 'Undo',
+        run: async () => {
+          try {
+            await api.Remember(repo, at)
+            if (open) await this.openRepo(repo.path)
+            this.recents = (await api.Recents()) ?? []
+          } catch (e) {
+            this.fail(e)
+          }
+        },
+      })
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
+  /** Back to the start screen, when there is no repository left to show. */
+  #close() {
+    this.#refreshId++
+    this.#commitId++
+    this.#commitDiffId++
+    this.#stashId++
+    this.view = 'changes'
+    this.repo = null
+  }
+
   async #show(repo: RepoInfo) {
     // Load the new repository first, so the old one stays up until there is something to swap in.
     const [status, commits, branches, stashes] = await Promise.all([

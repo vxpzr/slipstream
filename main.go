@@ -7,6 +7,8 @@ import (
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/vxpzr/slipstream/internal/git"
 )
 
 //go:embed all:frontend/dist
@@ -30,6 +32,7 @@ func main() {
 	settings := NewSettingsService()
 	repos := NewRepoService(initial, func() bool { return settings.Get().ReopenLast })
 	accounts := NewAccountService()
+	git.GitHubToken = accounts.github.Token
 	pulls := &PullService{repos: repos, github: accounts.github}
 	about := &AboutService{}
 	updates := &UpdateService{resumed: resumed}

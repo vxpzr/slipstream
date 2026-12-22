@@ -110,6 +110,53 @@ func (s *RepoService) OpenRepo(ctx context.Context, dir string) (*RepoInfo, erro
 	return &info, nil
 }
 
+// Forget takes a repository off the list, and leaves its files alone. It returns where
+// it was, for Remember.
+func (s *RepoService) Forget(path string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := slices.IndexFunc(s.recents, func(r RepoInfo) bool { return r.Path == path })
+	if at >= 0 {
+		s.recents = slices.Delete(slices.Clone(s.recents), at, at+1)
+	}
+	return at, s.saveRecents()
+}
+
+// Remember undoes Forget.
+func (s *RepoService) Remember(repo RepoInfo, at int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.ContainsFunc(s.recents, func(r RepoInfo) bool { return r.Path == repo.Path }) {
+		return nil
+	}
+	s.recents = slices.Insert(slices.Clone(s.recents), min(max(at, 0), len(s.recents)), repo)
+	return s.saveRecents()
+}
+
+// ShowFolder opens a listed repository in Finder or File Explorer.
+func (s *RepoService) ShowFolder(path string) error {
+	if !slices.ContainsFunc(s.Recents(), func(r RepoInfo) bool { return r.Path == path }) {
+		return errors.New("That repository is not on the list.")
+	}
+	if !exists(path) {
+		return errors.New("That folder is no longer there.")
+	}
+	return s.app.Env.OpenFileManager(filepath.FromSlash(path), false)
+}
+
+// WebPage is a repository's address on GitHub, or nothing if it isn't there.
+func (s *RepoService) WebPage(ctx context.Context, path string) string {
+	repo, err := s.load(ctx, path)
+	if err != nil {
+		return ""
+	}
+	slug, err := repo.GitHub(ctx)
+	if err != nil || slug == nil {
+		return ""
+	}
+	return "https://github.com/" + slug.Owner + "/" + slug.Name
+}
+
 func (s *RepoService) saveRecents() error { return saveConfig("recents.json", s.recents) }
 
 // PickRepo shows the system folder picker. It returns nil if the user cancels.

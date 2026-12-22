@@ -60,7 +60,7 @@ func Clone(ctx context.Context, address, dir string, progress func(step string, 
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = parent
 	cmd.WaitDelay = 3 * time.Second
-	cmd.Env = environment(args[0])
+	cmd.Env = environment(ctx, args[0])
 	hideWindow(cmd)
 	out := &progressReader{report: progress}
 	cmd.Stderr = out
@@ -83,11 +83,14 @@ func Clone(ctx context.Context, address, dir string, progress func(step string, 
 		return errors.New("Git was not found. Install Git, then restart Slipstream.")
 	}
 	message := strings.TrimSpace(strings.Join(out.said, "\n"))
-	if strings.Contains(message, "not found") || strings.Contains(message, "could not read Username") {
-		return errors.New("That repository could not be found, or you don't have access to it.")
-	}
 	if message == "" {
 		return err
+	}
+	if known := explain(message); known != message {
+		return errors.New(known)
+	}
+	if strings.Contains(message, "not found") || strings.Contains(message, "could not read Username") {
+		return errors.New("That repository could not be found, or you don't have access to it.")
 	}
 	return errors.New(message)
 }
