@@ -45,6 +45,28 @@ var agentTools = map[string]func(*agentJob, context.Context) (string, error){
 	"pull":              (*agentJob).pull,
 	"push":              (*agentJob).push,
 	"open_pull_request": (*agentJob).openPullRequest,
+
+	"pull_request":         (*agentJob).pullRequest,
+	"pull_request_changes": (*agentJob).pullRequestChanges,
+	"rerun_build":          (*agentJob).rerunBuild,
+	"comment":              (*agentJob).comment,
+	"reply_to_review":      (*agentJob).replyToReview,
+	"merge_pull_request":   (*agentJob).mergePullRequest,
+
+	"conflicts":        (*agentJob).conflicts,
+	"merge_branch":     (*agentJob).mergeBranch,
+	"rebase_branch":    (*agentJob).rebaseBranch,
+	"resolve_conflict": (*agentJob).resolveConflict,
+	"finish_merge":     (*agentJob).finishMerge,
+	"stop_merge":       (*agentJob).stopMerge,
+
+	"stashes":          (*agentJob).stashes,
+	"unpushed_commits": (*agentJob).unpushedCommits,
+	"revert_commit":    (*agentJob).revertCommit,
+	"copy_commit":      (*agentJob).copyCommit,
+	"stash":            (*agentJob).stash,
+	"restore_stash":    (*agentJob).restoreStash,
+	"tidy_commits":     (*agentJob).tidyCommits,
 }
 
 func clipText(text string) string {
@@ -97,7 +119,7 @@ func (j *agentJob) status(ctx context.Context) (string, error) {
 		b.WriteString("Not published to a remote\n")
 	}
 	if s.Operation != "" {
-		fmt.Fprintf(&b, "A %s is in progress. The user can finish or stop it in Slipstream.\n", s.Operation)
+		fmt.Fprintf(&b, "A %s is in progress. Call conflicts to see what is left, then finish_merge, or stop_merge to go back.\n", s.Operation)
 	}
 	list := func(title string, files []git.File) {
 		if len(files) > 0 {
@@ -110,6 +132,9 @@ func (j *agentJob) status(ctx context.Context) (string, error) {
 			}
 			b.WriteString("\n")
 		}
+	}
+	if s.Operation == "" && len(s.Conflicted) > 0 {
+		b.WriteString("A stash left conflicts. Call conflicts to see them.\n")
 	}
 	list("Conflicts", s.Conflicted)
 	list("Staged", s.Staged)
@@ -364,7 +389,7 @@ func (j *agentJob) builds(ctx context.Context) (string, error) {
 	}
 	var b strings.Builder
 	for _, r := range list[:min(len(list), 10)] {
-		fmt.Fprintf(&b, "%s  %s #%d  %s  %s  %s\n", r.State, r.Name, r.Number, r.SHA, r.Title, r.URL)
+		fmt.Fprintf(&b, "%s  %s #%d  id %d  %s  %s  %s\n", r.State, r.Name, r.Number, r.ID, r.SHA, r.Title, r.URL)
 	}
 	jobs, err := j.s.pulls.Jobs(ctx, slug, list[0].ID)
 	if err != nil {
@@ -408,8 +433,24 @@ func (j *agentJob) change(ctx context.Context, prepare func(ctx context.Context,
 		return "", err
 	}
 	if before.Operation != "" {
-		return "", fmt.Errorf("A %s is in progress. The user has to finish or stop it in Slipstream first.", before.Operation)
+		return "", fmt.Errorf("A %s is in progress. Finish or stop it first.", before.Operation)
 	}
+	return j.changeFrom(ctx, before, prepare)
+}
+
+// during is change, for what can only be done in the middle of a merge or the like.
+func (j *agentJob) during(ctx context.Context, prepare func(ctx context.Context, s *git.Status) (*agentPlan, error)) (string, error) {
+	before, err := j.repo.Status(ctx)
+	if err != nil {
+		return "", err
+	}
+	if before.Operation == "" && len(before.Conflicted) == 0 { // restoring a stash can leave conflicts by themselves
+		return "", errors.New("Nothing is in progress.")
+	}
+	return j.changeFrom(ctx, before, prepare)
+}
+
+func (j *agentJob) changeFrom(ctx context.Context, before *git.Status, prepare func(ctx context.Context, s *git.Status) (*agentPlan, error)) (string, error) {
 	plan, err := prepare(ctx, before)
 	if err != nil {
 		return "", err
@@ -426,7 +467,7 @@ func (j *agentJob) change(ctx context.Context, prepare func(ctx context.Context,
 	if err != nil {
 		return "", err
 	}
-	if now.Head != before.Head || now.Branch != before.Branch || now.Operation != "" {
+	if now.Head != before.Head || now.Branch != before.Branch || now.Operation != before.Operation || now.Step != before.Step {
 		return "", errors.New("The repository changed while the user was deciding, so nothing was done. Look at it again first.")
 	}
 	last := j.lastStep(ctx)
@@ -437,7 +478,9 @@ func (j *agentJob) change(ctx context.Context, prepare func(ctx context.Context,
 	if step := j.lastStep(ctx); step != last {
 		j.step = step
 	}
-	j.did = plan.did
+	if j.did == "" {
+		j.did = plan.did
+	}
 	return text, nil
 }
 

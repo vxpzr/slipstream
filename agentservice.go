@@ -327,7 +327,7 @@ func (s *AgentService) handle(ctx context.Context, r agent.Request) (text string
 		s.note(r.Client, tool.Title+where, "looked")
 	default:
 		s.note(r.Client, job.did+where, "done")
-		s.emit("agent-done", AgentDone{Path: job.repo.Path, Text: r.Client + ": " + job.did, Step: job.step})
+		s.emit("agent-done", AgentDone{Path: job.repo.Path, Text: r.Client + ": " + job.did, Step: job.step, Online: tool.Annotations.OpenWorld})
 	}
 	return text, err
 }
@@ -337,6 +337,8 @@ type AgentDone struct {
 	Path string `json:"path"`
 	Text string `json:"text"`
 	Step string `json:"step"`
+	// Online means that something on GitHub may have changed too.
+	Online bool `json:"online"`
 }
 
 func samePath(a, b string) bool {
@@ -390,6 +392,20 @@ type agentArgs struct {
 	Title       string   `json:"title"`
 	Base        string   `json:"base"`
 	Draft       bool     `json:"draft"`
+	Number      int      `json:"number"`
+	Build       int64    `json:"build"`
+	AllJobs     bool     `json:"all_jobs"`
+	Text        string   `json:"text"`
+	Thread      string   `json:"conversation"`
+	Method      string   `json:"method"`
+	Choices     []string `json:"choices"`
+	Message     string   `json:"message"`
+	Stash       string   `json:"stash"`
+	Result      []struct {
+		Commits     []string `json:"commits"`
+		Summary     string   `json:"summary"`
+		Description string   `json:"description"`
+	} `json:"result"`
 }
 
 func readArgs(raw json.RawMessage) (a agentArgs, err error) {

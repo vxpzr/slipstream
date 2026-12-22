@@ -1,10 +1,12 @@
 import { Events } from '@wailsio/runtime'
 import { AgentService as api } from '../../bindings/github.com/vxpzr/slipstream'
 import type { AgentAsk, AgentEvent } from '../../bindings/github.com/vxpzr/slipstream'
+import { builds } from './builds.svelte'
+import { pulls } from './pulls.svelte'
 import { store } from './store.svelte'
 
 /** Something was changed. The step in the timeline undoes it. */
-type AgentDone = { path: string; text: string; step: string }
+type AgentDone = { path: string; text: string; step: string; online: boolean }
 
 /** What AI apps are doing, and what they are waiting to be allowed to do. */
 class Agents {
@@ -43,13 +45,18 @@ class Agents {
   }
 
   /** Shows what was done, with a way to undo it if this repository is the one on screen. */
-  async #done({ path, text, step }: AgentDone) {
+  async #done({ path, text, step, online }: AgentDone) {
     const repo = store.repo
     if (repo?.path !== path) {
       const name = store.recents.find((r) => r.path === path)?.name
       return store.toast(name ? `${text}, in ${name}` : text)
     }
     store.toast(text, step ? { label: 'Undo', run: () => { if (repo === store.repo) void store.goBack({ id: step }) } } : undefined)
+    if (online) {
+      pulls.expire()
+      void pulls.refresh()
+      void builds.refresh()
+    }
     await Promise.all([store.refresh(), store.reloadHistory()])
   }
 }

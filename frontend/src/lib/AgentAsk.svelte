@@ -25,7 +25,7 @@
     <ul>{#each ask.items as item}<li>{item}</li>{/each}</ul>
   {/if}
   {#if ask.local}
-    <label class="always"><input type="checkbox" bind:checked={always} />Don't ask again for {ask.repo} until Slipstream closes. Pushing and pull requests still ask.</label>
+    <label class="always"><input type="checkbox" bind:checked={always} />Don't ask again for {ask.repo} until Slipstream closes. Anything that reaches GitHub still asks.</label>
   {/if}
   <div class="acts">
     {#if more}<span class="muted more">{more} more waiting</span>{/if}

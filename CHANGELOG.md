@@ -4,7 +4,7 @@ What changed in each version of Slipstream, newest first.
 
 ## 0.1.2 (not released yet)
 
-- **Let Claude and other AI apps help.** They can connect to Slipstream to read your changes, history and builds, and to commit, push and open pull requests. It's off until you turn it on in **Settings** > **AI apps**, and Slipstream asks you before anything changes.
+- **Let Claude and other AI apps help.** They can connect to Slipstream to read your changes, history and builds, and to commit, merge, resolve conflicts, tidy commits, push, handle pull requests and run failed builds again. It's off until you turn it on in **Settings** > **AI apps**, and Slipstream asks you before anything changes.
 - **Problems it can fix for you.** If Git is missing, doesn't know your name, or needs Apple's Xcode licence accepted, Slipstream explains it and offers to run the command. You can copy it and run it yourself instead.
 - **A branch graph.** History draws your branches as coloured lines, so you can see where they split and joined. A button beside the tabs shows every branch, or only yours.
 - **Tidy commits by dragging.** The new **Tidy** tab in History lets you reorder, combine and rename commits you haven't pushed. It checks that everything still fits before it changes anything, so you never end up half way.

@@ -40,7 +40,7 @@
 {#if may !== 'off'}
   <div class="on" transition:slide={{ duration: ms(MOVE) }}>
     <p>{may === 'read' ? 'AI apps can read status, changes, history, pull requests and builds. They can’t change anything.'
-      : 'AI apps can also commit, switch branches, push and open pull requests. Slipstream shows you each one first.'}
+      : 'AI apps can also commit, merge, resolve conflicts, tidy commits, push, handle pull requests and run builds again. Slipstream shows you each one first.'}
       Slipstream has to be open.</p>
     {#if agents.problem}<p class="problem" role="alert">{agents.problem}</p>{/if}
     {#if setup?.problem}

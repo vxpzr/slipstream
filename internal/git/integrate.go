@@ -280,3 +280,23 @@ func (r *Repo) describe(s *Status) {
 		}
 	}
 }
+
+// PushedSince counts the commits that a rebase onto another branch would rewrite although
+// they are already on a remote.
+func (r *Repo) PushedSince(ctx context.Context, name string, remote bool) (int, error) {
+	ref, err := branchRef(name, remote)
+	if err != nil {
+		return 0, err
+	}
+	var all, unpushed int
+	for out, args := range map[*int][]string{&all: {ref}, &unpushed: {ref, "--remotes"}} {
+		res, err := r.read(ctx, append([]string{"rev-list", "--count", "HEAD", "--not"}, args...)...)
+		if err != nil {
+			return 0, err
+		}
+		if _, err := fmt.Sscan(res.out, out); err != nil {
+			return 0, err
+		}
+	}
+	return all - unpushed, nil
+}

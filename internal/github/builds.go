@@ -70,6 +70,28 @@ func buildState(status, conclusion string) string {
 	return "waiting"
 }
 
+// run is a build the way GitHub gives it.
+type run struct {
+	ID           int64
+	Name         string
+	DisplayTitle string `json:"display_title"`
+	HeadBranch   string `json:"head_branch"`
+	HeadSHA      string `json:"head_sha"`
+	Event        string
+	Status       string
+	Conclusion   string
+	RunNumber    int       `json:"run_number"`
+	RunAttempt   int       `json:"run_attempt"`
+	RunStartedAt time.Time `json:"run_started_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	HTMLURL      string    `json:"html_url"`
+}
+
+func (r *run) build() Build {
+	return Build{ID: r.ID, Name: r.Name, Title: cmp.Or(r.DisplayTitle, r.Name), Branch: r.HeadBranch, SHA: r.HeadSHA, Event: r.Event,
+		State: buildState(r.Status, r.Conclusion), Number: r.RunNumber, Attempt: r.RunAttempt, Started: r.RunStartedAt, Updated: r.UpdatedAt, URL: r.HTMLURL}
+}
+
 // Builds lists the latest builds, of one branch if it is given.
 func (c *Client) Builds(ctx context.Context, repo git.Slug, branch string) ([]Build, error) {
 	q := url.Values{"per_page": {"40"}}
@@ -77,31 +99,26 @@ func (c *Client) Builds(ctx context.Context, repo git.Slug, branch string) ([]Bu
 		q.Set("branch", branch)
 	}
 	var reply struct {
-		Runs []struct {
-			ID           int64
-			Name         string
-			DisplayTitle string `json:"display_title"`
-			HeadBranch   string `json:"head_branch"`
-			HeadSHA      string `json:"head_sha"`
-			Event        string
-			Status       string
-			Conclusion   string
-			RunNumber    int       `json:"run_number"`
-			RunAttempt   int       `json:"run_attempt"`
-			RunStartedAt time.Time `json:"run_started_at"`
-			UpdatedAt    time.Time `json:"updated_at"`
-			HTMLURL      string    `json:"html_url"`
-		} `json:"workflow_runs"`
+		Runs []run `json:"workflow_runs"`
 	}
 	if err := c.Get(ctx, repoPath(repo)+"/actions/runs?"+q.Encode(), &reply); err != nil {
 		return nil, err
 	}
 	out := []Build{}
 	for _, r := range reply.Runs {
-		out = append(out, Build{ID: r.ID, Name: r.Name, Title: cmp.Or(r.DisplayTitle, r.Name), Branch: r.HeadBranch, SHA: r.HeadSHA, Event: r.Event,
-			State: buildState(r.Status, r.Conclusion), Number: r.RunNumber, Attempt: r.RunAttempt, Started: r.RunStartedAt, Updated: r.UpdatedAt, URL: r.HTMLURL})
+		out = append(out, r.build())
 	}
 	return out, nil
+}
+
+// Build looks one build up.
+func (c *Client) Build(ctx context.Context, repo git.Slug, id int64) (*Build, error) {
+	var r run
+	if err := c.Get(ctx, fmt.Sprintf("%s/actions/runs/%d", repoPath(repo), id), &r); err != nil {
+		return nil, err
+	}
+	b := r.build()
+	return &b, nil
 }
 
 // Jobs lists what a build is made of, as of its latest attempt.
