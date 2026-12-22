@@ -301,9 +301,6 @@ func (s *AgentService) outside(ctx context.Context, client, want string) (*RepoI
 	if root == "" {
 		return nil, errNotListed
 	}
-	if real, err := filepath.EvalSymlinks(root); err == nil {
-		root = real // which is how Git sees it, and so how it is in the list
-	}
 	s.adding.Lock() // an app may ask for several things at once
 	defer s.adding.Unlock()
 	if repo := s.repos.listed(root); repo != nil {
@@ -343,6 +340,10 @@ func repoRoot(folder string) string {
 	}
 	for dir := filepath.Clean(folder); ; dir = filepath.Dir(dir) {
 		if exists(filepath.Join(dir, ".git")) {
+			// Links and short Windows names such as RUNNER~1 aren't how Git sees it, nor how it is in the list.
+			if real, err := filepath.EvalSymlinks(dir); err == nil {
+				return real
+			}
 			return dir
 		}
 		if dir == filepath.Dir(dir) {

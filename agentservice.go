@@ -391,6 +391,11 @@ func (s *AgentService) search(want string) (found []RepoInfo) {
 			found = append(found, r)
 		}
 	}
+	if len(found) == 0 {
+		if repo := s.repos.listed(repoRoot(want)); repo != nil {
+			found = append(found, *repo)
+		}
+	}
 	return found
 }
 
