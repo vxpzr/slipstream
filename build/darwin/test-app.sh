@@ -11,22 +11,27 @@ work=$(mktemp -d)
 ok() { echo "ok: $1"; }
 fail() { echo "FAILED: $1"; cat "$work/log" 2> /dev/null || true; screencapture -x "$pictures/mac-failed.png" || true; exit 1; }
 dock_icons() { osascript -e 'tell application "System Events" to tell process "Dock" to count (UI elements of list 1 whose name is "Slipstream")' 2>&1 || true; }
-press() { # a button in the app's window, by its name
-  osascript - "$1" << 'END' 2> /dev/null
-on run {wanted}
-  tell application "System Events" to tell process "Slipstream"
-    repeat with part in (entire contents of window 1)
-      try
-        if role of part is "AXButton" and (description of part is wanted or name of part is wanted or title of part is wanted) then
-          click part
-          return
-        end if
-      end try
-    end repeat
-  end tell
-  error "There is no such button"
-end run
+# Clicks the update button, which is at the bottom left of the window of a process.
+click_update() { # <process id> <mouse or events>
+  local left top width height
+  IFS=', ' read -r left top width height <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $1)" \
+    -e 'set frontmost to true' -e 'get {position, size} of window 1' -e 'end tell')"
+  [ -n "$height" ] || return 1
+  local x=$((left + 103)) y=$((top + height - 75))
+  echo "clicks at $x, $y with $2"
+  if [ "$2" = events ]; then
+    osascript -e "tell application \"System Events\" to click at {$x, $y}"
+  else
+    osascript -l JavaScript - "$x" "$y" << 'END'
+ObjC.import('CoreGraphics')
+function run([x, y]) {
+  for (const type of [5, 1, 2]) { // move there, press, let go
+    $.CGEventPost(0, $.CGEventCreateMouseEvent($(), type, $.CGPointMake(Number(x), Number(y)), 0))
+    delay(0.2)
+  }
+}
 END
+  fi
 }
 wait_for() { for _ in $(seq 60); do if eval "$1"; then return 0; fi; sleep 0.5; done; return 1; }
 
@@ -92,7 +97,11 @@ ok 'puts the update in place while it is open'
 sleep 4
 kill -0 "$old" 2> /dev/null || fail 'it waits to be told before it restarts'
 screencapture -x "$pictures/mac-update-ready.png" || true
-wait_for 'press "Restart to update"' || fail 'it has a button to restart'
+for way in mouse events; do
+  click_update "$old" "$way" || true
+  if wait_for '! kill -0 $old 2> /dev/null'; then break; fi
+done
+! kill -0 "$old" 2> /dev/null || fail 'the button restarts it'
 ok 'waits for the button before it restarts'
 wait_for '! kill -0 $old 2> /dev/null && [ "$(pgrep -x slipstream | wc -l)" -eq 1 ]' || fail 'it restarts into the new version'
 ps -o command= -p "$(pgrep -x slipstream)" | grep -q "^$program --restarted" || fail 'the new copy runs from Applications'
