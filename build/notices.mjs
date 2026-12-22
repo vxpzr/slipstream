@@ -1,5 +1,5 @@
 // Collects the licences of everything that ends up inside the app, as they ask for.
-// Usage: node build/notices.mjs <file to write>
+// Usage: node build/notices.mjs <file to write> [system, such as darwin]
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -9,7 +9,7 @@ process.chdir(join(import.meta.dirname, '..'))
 
 const licence = /^(licen[cs]e|copying|notice)/i
 const texts = (dir) => readdirSync(dir, { withFileTypes: true }).filter((f) => f.isFile() && licence.test(f.name)).map((f) => readFileSync(join(dir, f.name), 'utf8').trim())
-const go = (...args) => execFileSync('go', args, { encoding: 'utf8', env: { ...process.env, GOOS: 'windows', CGO_ENABLED: '0' } }).trim()
+const go = (...args) => execFileSync('go', args, { encoding: 'utf8', env: { ...process.env, GOOS: process.argv[3] ?? 'windows', CGO_ENABLED: '0' } }).trim()
 
 const found = new Map()
 const missing = []

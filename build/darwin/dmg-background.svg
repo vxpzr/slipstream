@@ -1,0 +1,8 @@
+<!-- Source for dmg-background.png. Mid-tone, because Finder writes the names under the
+     icons in black or white depending on the Mac's own theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 380" width="540" height="380">
+  <defs><linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a39b8e"/><stop offset="1" stop-color="#877f73"/></linearGradient></defs>
+  <rect width="540" height="380" fill="url(#stone)"/>
+  <path d="M228 164h72m-22-22 22 22-22 22" fill="none" stroke="#2b2926" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="270" y="316" text-anchor="middle" font-family="Segoe UI Variable Text, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#23211e">Drag Slipstream into Applications</text>
+</svg>

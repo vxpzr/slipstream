@@ -17,6 +17,7 @@ func main() {
 		runSetup(os.Args[2:])
 		return
 	}
+	findTools()
 	initial := ""
 	var resumed *Handoff
 	if len(os.Args) > 2 && os.Args[1] == "--restarted" {
@@ -52,6 +53,8 @@ func main() {
 		},
 	})
 	repos.app, accounts.app, pulls.app, about.app, updates.app = app, app, app, app, app
+
+	setMenu(app)
 
 	// Match the page behind it, so the window does not flash as it opens.
 	background := application.NewRGB(255, 255, 255)

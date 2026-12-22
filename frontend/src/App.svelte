@@ -77,7 +77,7 @@
           {#snippet children(settings)}
             {#if settings}
               <div class="alone">
-                <button class="corner back" onclick={() => (store.view = 'changes')}><span><Icon name="chevron" /></span>Back</button>
+                <button class={['corner', 'back', { mac: isMac }]} onclick={() => (store.view = 'changes')}><span><Icon name="chevron" /></span>Back</button>
                 <div class="rest"><Settings /></div>
               </div>
             {:else}
@@ -119,6 +119,7 @@
   .gear { position: absolute; left: 12px; bottom: 12px; width: 36px; justify-content: center; }
   .update { position: absolute; left: 56px; bottom: 7px; width: 200px; --wails-draggable: no-drag; }
   .back { flex: none; align-self: flex-start; position: relative; z-index: 1; margin: 8px; padding: 0 12px 0 8px; }
+  .back.mac { margin-left: 84px; } /* clear of the traffic lights */
   .back span { transform: rotate(90deg); }
   .second { margin-top: 4px; }
   .first { margin-top: 14px; }

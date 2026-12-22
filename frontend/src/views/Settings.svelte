@@ -4,15 +4,17 @@
 </script>
 
 <script lang="ts">
+  import { slide } from 'svelte/transition'
   import { AboutService, PullService } from '../../bindings/github.com/vxpzr/slipstream'
   import type { Diff } from '../lib/store.svelte'
   import Avatar from '../lib/Avatar.svelte'
   import Dialog from '../lib/Dialog.svelte'
   import DiffView from '../lib/DiffView.svelte'
+  import Progress from '../lib/Progress.svelte'
   import Swap from '../lib/Swap.svelte'
   import Tabs from '../lib/Tabs.svelte'
   import { chord, commands, keys } from '../lib/keys.svelte'
-  import { appear } from '../lib/motion'
+  import { MOVE, appear, ms } from '../lib/motion'
   import { settings } from '../lib/settings.svelte'
   import { store } from '../lib/store.svelte'
   import { updates } from '../lib/updates.svelte'
@@ -162,7 +164,11 @@
               <button class="btn" onclick={() => PullService.OpenLink('https://github.com/vxpzr/slipstream').catch((e) => store.fail(e))}>View on GitHub</button>
             </div>
             <div class="row">
-              <div><strong>Updates</strong><p aria-live="polite">{updates.words}</p></div>
+              <div class="updates"><strong>Updates</strong><p>{updates.words}</p>
+                {#if updates.arriving}
+                  <div class="bar" transition:slide={{ duration: ms(MOVE) }}><Progress percent={updates.state.percent} waiting={updates.state.step !== 'downloading'} label={updates.doing} /></div>
+                {/if}
+              </div>
               {#if updates.state.step === 'ready'}
                 <button class="btn primary" disabled={!updates.canRestart} onclick={() => updates.restart()}>Restart now</button>
               {:else if updates.state.step === 'available'}
@@ -171,11 +177,11 @@
                 <button class="btn" disabled={updates.busy} onclick={() => updates.check()}>Check for updates</button>
               {/if}
             </div>
+            <div class="row">
+              <div><strong>{about.installed ? 'Update automatically' : 'Look for updates'}</strong><p>Checks GitHub each time Slipstream opens{about.installed ? ', and installs new versions' : ''}.</p></div>
+              {@render toggle(about.installed ? 'Update automatically' : 'Look for updates', v.autoUpdate, (autoUpdate) => settings.set({ autoUpdate }))}
+            </div>
             {#if about.installed}
-              <div class="row">
-                <div><strong>Update automatically</strong><p>Checks GitHub each time Slipstream opens, and installs new versions.</p></div>
-                {@render toggle('Update automatically', v.autoUpdate, (autoUpdate) => settings.set({ autoUpdate }))}
-              </div>
               <div class="row">
                 <div><strong>Uninstall</strong><p>Removes Slipstream from this computer. Your repositories and settings stay.</p></div>
                 <button class="btn" onclick={() => (removing = true)}>Uninstall</button>
@@ -245,6 +251,8 @@
   .chord:hover { background: var(--line); }
   .none { color: var(--muted); }
   .live { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .updates { flex: 1; max-width: 420px; }
+  .bar { padding-top: 9px; }
   .ask { margin: 10px 0 0; line-height: 1.5; }
   .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   .danger { background: #b5473d; color: #fff; box-shadow: none; font-weight: 600; }

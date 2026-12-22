@@ -77,8 +77,12 @@ jobs:
           path: pictures
           if-no-files-found: ignore
 
-      - name: Give the installer the name people download
-        run: mv bin/slipstream-amd64-installer.exe bin/Slipstream-Setup.exe
+      - name: Give the downloads their names
+        shell: bash
+        run: |
+          mv bin/slipstream-amd64-installer.exe bin/Slipstream-Setup.exe
+          cp bin/slipstream.exe bin/Slipstream-Standalone.exe
+          cat LICENSE <(printf '\n\n') bin/THIRD-PARTY-NOTICES.txt > bin/Slipstream-Licences.txt
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -86,19 +90,75 @@ jobs:
           archive: false # so it downloads ready to run, not in a zip
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: bin/Slipstream-Standalone.exe
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: bin/Slipstream-Licences.txt
+          archive: false
+          if-no-files-found: error
+
+  mac:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-latest # Apple Silicon
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the build tools
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: Build the app and its DMG
+        run: |
+          wails3 task darwin:package:dmg
+          mv bin/Slipstream.dmg bin/Slipstream-Mac-Apple-Silicon.dmg
+      - name: Test the code
+        run: |
+          go vet . ./internal/...
+          go test . ./internal/...
+      - name: Install it, open it and close it
+        run: |
+          mkdir pictures
+          bash build/darwin/test-app.sh bin/Slipstream-Mac-Apple-Silicon.dmg pictures
+      - name: Keep pictures of its windows
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-pictures
+          path: pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: bin/Slipstream-Mac-Apple-Silicon.dmg
+          archive: false
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: windows
+    needs: [windows, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: Slipstream-Setup.exe
+          pattern: Slipstream-*
+          merge-multiple: true
+      # GitHub adds the source code to every release by itself.
       - name: Prepare the release as a draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Slipstream-Setup.exe --draft --verify-tag --title "Slipstream ${GITHUB_REF_NAME#v}" --generate-notes
+          ls -l
+          gh release create "$GITHUB_REF_NAME" Slipstream-Setup.exe Slipstream-Standalone.exe Slipstream-Mac-Apple-Silicon.dmg Slipstream-Licences.txt --draft --verify-tag --title "Slipstream ${GITHUB_REF_NAME#v}" --generate-notes

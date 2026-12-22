@@ -13,14 +13,18 @@ class Updates {
   state = $state.raw<UpdateState>({ step: '', version: '', percent: 0 })
   restarting = $state(false)
   busy = $derived(['checking', 'downloading', 'installing'].includes(this.state.step))
+  /** From the first byte of a new version until the app closes for it. */
+  arriving = $derived(this.restarting || this.state.step === 'downloading' || this.state.step === 'installing')
+  doing = $derived(this.restarting ? 'Restarting' : this.state.step === 'installing' ? 'Installing update' : 'Downloading update')
   /** Not while something is running that a restart would cut short. */
   canRestart = $derived(!this.restarting && !store.syncing && !store.committing && !store.joining && !store.makingFork && !store.cloning.busy && !pulls.busy)
   words = $derived.by(() => {
+    if (this.restarting) return 'Restarting to finish the update'
     const { step, version, percent } = this.state
     switch (step) {
       case 'checking': return 'Checking'
       case 'current': return 'You have the latest version.'
-      case 'available': return `Version ${version} is out. This copy wasn't installed, so it can't update itself.`
+      case 'available': return `Version ${version} is out. This copy can't update itself, so download it from GitHub.`
       case 'downloading': return `Downloading version ${version}: ${percent}%`
       case 'installing': return `Installing version ${version}`
       case 'ready': return `Version ${version} is ready. Restart to use it.`
@@ -59,11 +63,18 @@ class Updates {
   }
 
   async #quietly() {
-    if (!(await AboutService.Get()).installed) return
     await this.check()
-    if (this.state.step === 'problem') this.state = { step: '', version: '', percent: 0 }
+    if (this.state.step === 'problem') {
+      const { version } = this.state
+      this.state = { step: '', version: '', percent: 0 }
+      if (version) store.toast(`Version ${version} couldn't be installed. Slipstream will try again next time it opens.`)
+    }
     // Nobody has started using it yet, so finish now. Otherwise the button waits.
-    if (this.state.step === 'ready' && !this.#touched && this.canRestart) await this.restart()
+    if (this.state.step !== 'ready' || this.#touched || !this.canRestart) return
+    this.restarting = true // say so for a moment, so the window doesn't just vanish
+    await new Promise((done) => setTimeout(done, 1200))
+    this.restarting = false
+    if (!this.#touched) await this.restart()
   }
 
   async check() {

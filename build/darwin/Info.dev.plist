@@ -6,7 +6,7 @@
         <key>CFBundleName</key>
             <string>Slipstream</string>
         <key>CFBundleExecutable</key>
-            <string>slipstream.exe</string>
+            <string>slipstream</string>
         <key>CFBundleIdentifier</key>
             <string>io.github.vxpzr.slipstream</string>
         <key>CFBundleVersion</key>
