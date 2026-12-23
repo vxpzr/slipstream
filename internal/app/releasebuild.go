@@ -42,6 +42,7 @@ type SystemPlan struct {
 	// Computer is a paired one that can build this, and Online whether it could do so now.
 	Computer string `json:"computer"`
 	Online   bool   `json:"online"`
+	GitHub   bool   `json:"github"` // it has a workflow for this
 }
 
 type BuildStep struct {
@@ -59,6 +60,7 @@ type BuildState struct {
 	Tag      string      `json:"tag"`
 	System   string      `json:"system"`
 	Computer string      `json:"computer"` // the paired one that builds it, or nothing for this one
+	GitHub   bool        `json:"github"`   // GitHub builds it
 	State    string      `json:"state"`    // running, passed, failed or stopped
 	Error    string      `json:"error"`
 	Asking   bool        `json:"asking"` // the other computer waits for somebody to allow it
@@ -169,7 +171,7 @@ func (s *ReleaseService) Plan(ctx context.Context, path string, repo git.Slug, c
 				continue
 			}
 			here := system == s.system()
-			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}"), Clean: append([]string{}, recipe.CleanTest...), Sandbox: build.Sandbox()}
+			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}"), Clean: append([]string{}, recipe.CleanTest...), Sandbox: build.Sandbox(), GitHub: recipe.GitHub != ""}
 			if p := s.helper(system); p != nil && !here {
 				next.Computer, next.Online = p.Name, p.Online
 			}
@@ -235,7 +237,7 @@ func (s *ReleaseService) building(release int64) bool {
 // at a time is enough for it. s.mu is held.
 func (s *ReleaseService) occupied() bool {
 	own := s.jobs[s.system()]
-	return own != nil && own.State == "running" || s.guest != nil && s.guest.State == "running"
+	return own != nil && own.State == "running" && !own.GitHub || s.guest != nil && s.guest.State == "running"
 }
 
 // Build builds a draft for a system, and adds the files to it. Other systems than this
@@ -243,6 +245,10 @@ func (s *ReleaseService) occupied() bool {
 // anything is different by now, nothing runs. After a build whose files only failed to be
 // sent, it just sends them.
 func (s *ReleaseService) Build(ctx context.Context, path string, repo git.Slug, release int64, system, key string) error {
+	return s.start(ctx, path, repo, release, system, key, false)
+}
+
+func (s *ReleaseService) start(ctx context.Context, path string, repo git.Slug, release int64, system, key string, onGitHub bool) error {
 	r, err := s.repos.repo(path)
 	if err != nil {
 		return err
@@ -262,7 +268,10 @@ func (s *ReleaseService) Build(ctx context.Context, path string, repo git.Slug, 
 	if !ok {
 		return errors.New("The release file doesn't say how to build that.")
 	}
-	here := system == s.system()
+	if onGitHub && recipe.GitHub == "" {
+		return errors.New("The release file doesn't name a workflow for that.")
+	}
+	here := system == s.system() && !onGitHub
 	if here && recipe.Key() != key {
 		return errors.New("The commands have changed since you saw them. Look them over again.")
 	}
@@ -283,8 +292,12 @@ func (s *ReleaseService) Build(ctx context.Context, path string, repo git.Slug, 
 	again := last != nil && last.Ready && last.Release == release && last.commit == job.commit && last.key == job.key && last.Tag == job.Tag
 	if again {
 		job.Ready, job.dir, job.files, job.Computer = true, last.dir, last.files, last.Computer
+		job.GitHub = last.GitHub
 		job.Steps = append([]BuildStep(nil), last.Steps...)
 		job.Steps[len(job.Steps)-1] = BuildStep{Name: lastStep, State: "waiting"}
+	} else if onGitHub {
+		job.GitHub = true
+		job.Steps = []BuildStep{{Name: "Build on GitHub", State: "waiting"}, {Name: "Get the files", State: "waiting"}, {Name: lastStep, State: "waiting"}}
 	} else if here {
 		if s.occupied() {
 			return errors.New("This computer is still building something else.")
@@ -521,6 +534,8 @@ func (s *ReleaseService) steps(ctx context.Context, job *buildJob) error {
 		do := s.make
 		if job.remote != nil {
 			do = s.haveMade
+		} else if job.GitHub {
+			do = s.fromGitHub
 		}
 		if err := do(ctx, job); err != nil {
 			return err

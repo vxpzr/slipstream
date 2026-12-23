@@ -1,4 +1,4 @@
-<!-- Building a draft's files on this computer, with what each step prints. -->
+<!-- Building a draft's files, here or elsewhere, with what each step prints. -->
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import { slide } from 'svelte/transition'
@@ -55,6 +55,7 @@
     const names = (s.files ?? []).map((f) => f.replaceAll('{version}', r.tag.replace(/^v/, ''))).join(', ')
     if (s.here) return names
     if (s.online) return `${names}, on ${s.computer}`
+    if (s.github) return names
     if (s.computer) return `${s.computer} isn't connected. Open Slipstream there, on the same network.`
     return `Pair a ${s.system === 'mac' ? 'Mac' : `${systemName(s.system)} computer`} in Settings to build it from here, or open this draft in Slipstream there.`
   }
@@ -84,8 +85,11 @@
       {#if job}<Mark state={job.state} />{/if}
       <div class="grow"><strong>{systemName(s.system)}</strong><div class="muted">{about(s)}</div></div>
       {#if running}<button class="btn" onclick={() => making.stop(s.system)}>Stop</button>
-      {:else if s.here || s.online || job?.ready}
-        <button class="btn" disabled={making.busy} onclick={() => making.start(r, known!, s.system)}>{job?.ready ? 'Send again' : job?.state === 'passed' ? 'Build again' : job ? 'Try again' : s.here ? 'Build here' : 'Build there'}</button>
+      {:else}
+        {#if s.github && !job?.ready}<button class="btn" title="Takes the files from GitHub’s build of this commit, and starts one if there is none" disabled={making.busy} onclick={() => making.start(r, known!, s.system, false, true)}>Use GitHub</button>{/if}
+        {#if s.here || s.online || job?.ready}
+          <button class="btn" disabled={making.busy} onclick={() => making.start(r, known!, s.system)}>{job?.ready ? 'Send again' : !job || job.github ? (s.here ? 'Build here' : 'Build there') : job.state === 'passed' ? 'Build again' : 'Try again'}</button>
+        {/if}
       {/if}
     </div>
     {#if s.here && s.clean?.length && s.sandbox !== 'ready'}

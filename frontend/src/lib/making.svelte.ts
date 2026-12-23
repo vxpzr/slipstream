@@ -8,7 +8,7 @@ import { store } from './store.svelte'
 
 export type { BuildPlan }
 type Step = { name: string; command: boolean; percent: number; state: string; started: number; finished: number }
-export type Job = { release: number; tag: string; system: string; computer: string; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean }
+export type Job = { release: number; tag: string; system: string; computer: string; github: boolean; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean }
 /** A build that this computer does for a paired one. */
 export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[]; clean: string[] }
 
@@ -108,23 +108,25 @@ class Making {
   }
 
   /** Builds a draft for a system. For this computer's own, it asks first if these commands
-   *  haven't been allowed before. A paired computer asks there. */
-  async start(r: Release, plan: BuildPlan, system: string, sure = false) {
+   *  haven't been allowed before. A paired computer asks there, and GitHub doesn't need to. */
+  async start(r: Release, plan: BuildPlan, system: string, sure = false, github = false) {
     const repo = store.repo?.path
     const { slug } = builds
     if (!repo || !slug) return
-    const here = plan.systems?.find((s) => s.system === system)?.here
+    const last = this.of(r, system)
+    if (last?.ready) github = last.github // only the sending is left
+    const here = !github && plan.systems?.find((s) => s.system === system)?.here
     if (here && !plan.allowed && !sure) {
       this.asking = { release: r, plan }
       return
     }
     await this.#run(async () => {
-      const last = this.of(r, system)
       const before = this.logs
       this.open = this.#without(this.open, system)
       this.logs = this.#without(before, system, last?.ready ? last.steps.length - 1 : 0)
       try {
-        await api.Build(repo, slug, r.id, system, here ? plan.key : '')
+        if (github) await api.BuildOnGitHub(repo, slug, r.id, system)
+        else await api.Build(repo, slug, r.id, system, here ? plan.key : '')
       } catch (e) {
         this.logs = before
         void this.look(r)

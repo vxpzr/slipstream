@@ -32,6 +32,9 @@ type Recipe struct {
 	// unless CleanNetwork is set.
 	CleanTest    []string `json:"cleanTest,omitempty"`
 	CleanNetwork bool     `json:"cleanNetwork,omitempty"`
+	// GitHub is the workflow that can build this too, such as build.yml. It has to keep each
+	// file under the name people download, and take the system to build as an input.
+	GitHub string `json:"github,omitempty"`
 }
 
 // Systems are the names that a release file knows.
@@ -44,6 +47,8 @@ func Here() string {
 	}
 	return runtime.GOOS
 }
+
+var workflowName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*\.ya?ml$`)
 
 var downloadName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.+-]*$`)
 
@@ -68,6 +73,9 @@ func Parse(data []byte) (map[string]Recipe, error) {
 		}
 		if len(r.Build) == 0 {
 			return nil, wrong("needs at least one command under build")
+		}
+		if r.GitHub != "" && !workflowName.MatchString(r.GitHub) {
+			return nil, wrong("needs the name of a workflow under github, such as build.yml")
 		}
 		if system != "windows" && (len(r.CleanTest) > 0 || r.CleanNetwork) {
 			return nil, wrong("can't have a cleanTest. Only windows can")
@@ -105,8 +113,9 @@ func Parse(data []byte) (map[string]Recipe, error) {
 // Commands are all the commands that run on the computer itself, in order.
 func (r Recipe) Commands() []string { return slices.Concat(r.Build, r.Test) }
 
-// Key is different whenever anything about the recipe is. It is what somebody allows.
+// Key is different whenever anything that runs on a computer is. It is what somebody allows.
 func (r Recipe) Key() string {
+	r.GitHub = ""
 	data, _ := json.Marshal(r)
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])

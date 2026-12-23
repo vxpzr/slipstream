@@ -186,7 +186,7 @@ The app is then in the `bin` folder. On Windows, open `bin\slipstream.exe`.
 
 Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).
 
-**Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, then push a tag such as `v0.2.0`. GitHub builds and tests every download and leaves a draft release for you to publish.
+**Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, and push. Then open **Releases** in Slipstream, start a release, and build its files there, on a paired computer or on GitHub. The tag is made when you publish. What gets built is in [`.slipstream/release.json`](.slipstream/release.json).
 
 ## Licence
 

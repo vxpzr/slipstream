@@ -31,8 +31,10 @@ type buildRig struct {
 	files  []map[string]any
 	sent   []string
 	refuse bool // uploads
-	output []string
-	done   chan BuildState
+	// actions answers for GitHub Actions.
+	actions func(http.ResponseWriter, *http.Request)
+	output  []string
+	done    chan BuildState
 }
 
 func newBuildRig(t *testing.T, commands ...string) *buildRig {
@@ -83,6 +85,10 @@ func (b *buildRig) serve(w http.ResponseWriter, r *http.Request) {
 	data, _ := io.ReadAll(r.Body) // before the lock, because sending it reports how far it is
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.actions != nil && (strings.Contains(r.URL.Path, "/actions/") || strings.Contains(r.URL.Path, "/commits/")) {
+		b.actions(w, r)
+		return
+	}
 	switch r.Method {
 	case "POST":
 		if b.refuse {

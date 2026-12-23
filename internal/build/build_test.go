@@ -227,3 +227,18 @@ func TestCleanRecipe(t *testing.T) {
 		t.Error("took two lines")
 	}
 }
+
+func TestWorkflowName(t *testing.T) {
+	plain := Recipe{Build: []string{"a"}, Files: map[string]string{"a": "a"}}
+	for name, ok := range map[string]bool{"build.yml": true, "a/b.yml": false, "../x.yml": false, "build": false} {
+		r := plain
+		r.GitHub = name
+		if r.Key() != plain.Key() {
+			t.Error("asks again, though nothing else runs here")
+		}
+		data, _ := json.Marshal(map[string]Recipe{"mac": r})
+		if _, err := Parse(data); (err == nil) != ok {
+			t.Error(name, err)
+		}
+	}
+}
