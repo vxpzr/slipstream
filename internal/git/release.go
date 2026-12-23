@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -164,6 +165,21 @@ func putFiles(ctx context.Context, dir, commit string) error {
 	return nil
 }
 
+// withoutPassword leaves out a password or token that is part of an address. With https the
+// name can be a token as well, but ssh needs it to connect.
+func withoutPassword(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || u.User == nil {
+		return address
+	}
+	if u.Scheme == "ssh" {
+		u.User = url.User(u.User.Username())
+	} else {
+		u.User = nil
+	}
+	return u.String()
+}
+
 // FreshCopy puts a commit that is on one of slug's branches into a new repository in dir.
 // It has nothing from the user's own folder: no changes, ignored files or hooks.
 func (r *Repo) FreshCopy(ctx context.Context, commit string, slug Slug, dir string) error {
@@ -175,7 +191,7 @@ func (r *Repo) FreshCopy(ctx context.Context, commit string, slug Slug, dir stri
 	for _, args := range [][]string{
 		{"init", "-q", "--template=", "."},
 		{"fetch", "-q", "--no-tags", "--update-shallow", r.Path, "+" + refs + ":refs/remotes/origin/*", "+refs/tags/*:refs/tags/*"},
-		{"remote", "add", "origin", remote.address},
+		{"remote", "add", "origin", withoutPassword(remote.address)},
 	} {
 		if _, err := run(ctx, dir, slowTimeout, "", args...); err != nil {
 			return err

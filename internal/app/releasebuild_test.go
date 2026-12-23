@@ -294,3 +294,35 @@ func TestWriteRecipe(t *testing.T) {
 		t.Errorf("%+v", plan)
 	}
 }
+
+// Somebody who allows a clean test has to know if it can use the network.
+func TestCleanNetworkIsShown(t *testing.T) {
+	for _, network := range []bool{true, false} {
+		b := newBuildRig(t, "echo x")
+		b.s.here = "windows"
+		recipe := build.Recipe{Build: []string{"echo x> out.txt"}, Files: map[string]string{"out.txt": "App.txt"}, CleanTest: []string{"dir"}, CleanNetwork: network}
+		data, _ := json.Marshal(map[string]build.Recipe{"windows": recipe})
+		b.write(".slipstream/release.json", string(data))
+		b.git("add", ".slipstream")
+		b.git("commit", "-qm", "Clean")
+		b.release()
+		if plan := b.plan(); len(plan.Systems) != 1 || len(plan.Systems[0].Clean) != 1 || plan.Systems[0].Network != network {
+			t.Errorf("%+v", plan)
+		}
+
+		f := newFarRig(t, "echo x")
+		f.mac.here, f.pc.other.System = "windows", "windows"
+		f.b().here = "mac"
+		f.write(".slipstream/release.json", string(data))
+		f.git("add", ".slipstream")
+		f.git("commit", "-qm", "Clean")
+		f.git("push", "-q", "web", "HEAD:refs/heads/main")
+		f.release()
+		if err := f.b().Build(f.Context(), f.path, f.repo, 3, "windows", ""); err != nil {
+			t.Fatal(err)
+		}
+		if g := f.guest(asks); len(g.Clean) != 1 || g.Network != network {
+			t.Errorf("%+v", g)
+		}
+	}
+}

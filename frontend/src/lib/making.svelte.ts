@@ -10,7 +10,7 @@ export type { BuildPlan }
 type Step = { name: string; command: boolean; percent: number; state: string; started: number; finished: number }
 export type Job = { release: number; tag: string; system: string; computer: string; github: boolean; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean }
 /** A build that this computer does for a paired one. */
-export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[]; clean: string[] }
+export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[]; clean: string[]; network: boolean }
 
 const KEPT = 2000 // lines of each step
 export const systemName = (system: string) => ({ windows: 'Windows', mac: 'Mac', linux: 'Linux' })[system] ?? system

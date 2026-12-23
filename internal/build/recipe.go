@@ -15,7 +15,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"unicode"
 )
 
 // File is where a project says how it is built.
@@ -84,9 +83,10 @@ func Parse(data []byte) (map[string]Recipe, error) {
 			if strings.TrimSpace(command) == "" || strings.ContainsAny(command, "\r\n\x00") {
 				return nil, wrong("has a command that is empty or longer than one line")
 			}
-			// People allow what they see, so everything has to be there to see.
-			if strings.ContainsFunc(command, func(c rune) bool { return c != '\t' && !unicode.IsPrint(c) }) {
-				return nil, wrong("has a command with letters that can't be seen")
+			// People allow what they see. Outside of ASCII there are signs that look like
+			// nothing, or like another letter.
+			if strings.ContainsFunc(command, func(c rune) bool { return c != '\t' && (c < ' ' || c > '~') }) {
+				return nil, wrong("has a command with something other than plain English letters, numbers and signs. Put it in a script, and run that")
 			}
 		}
 		if len(r.Files) == 0 {

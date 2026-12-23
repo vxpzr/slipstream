@@ -285,6 +285,7 @@ type guestBuild struct {
 	shown          string // and what the user answers to, which the other one can't choose
 	commands       []string
 	clean          []string // the ones for Windows Sandbox
+	network        bool     // which they can use
 	answer         chan bool
 }
 
@@ -299,6 +300,7 @@ type GuestState struct {
 	Asking   bool     `json:"asking"`
 	Commands []string `json:"commands"`
 	Clean    []string `json:"clean"`
+	Network  bool     `json:"network"` // Clean can use it
 }
 
 func guestName(repo git.Slug, peer string) string { return allowedName(repo) + "@" + peer }
@@ -358,14 +360,14 @@ func (s *ReleaseService) welcome(from pair.Peer, want wantBuild) {
 }
 
 func (s *ReleaseService) showGuest(g *guestBuild, state BuildState) {
-	out := GuestState{g.shown, g.name, g.repo.Owner + "/" + g.repo.Name, g.Tag, state.State, "", state.Asking, []string{}, []string{}}
+	out := GuestState{g.shown, g.name, g.repo.Owner + "/" + g.repo.Name, g.Tag, state.State, "", state.Asking, []string{}, []string{}, false}
 	for _, step := range state.Steps {
 		if step.State == "running" {
 			out.Step = step.Name
 		}
 	}
 	if state.Asking {
-		out.Commands, out.Clean = g.commands, append(out.Clean, g.clean...)
+		out.Commands, out.Clean, out.Network = g.commands, append(out.Clean, g.clean...), g.network
 	}
 	s.emit("guest-build", out)
 }
@@ -395,7 +397,7 @@ func (s *ReleaseService) prepare(ctx context.Context, g *guestBuild, key, code s
 	name := guestName(g.repo, g.peer)
 	if allowedBuilds()[name] != key {
 		g.commands = recipe.Commands()
-		g.clean = recipe.CleanTest
+		g.clean, g.network = recipe.CleanTest, recipe.CleanNetwork
 		if s.window != nil && !s.window.IsFocused() {
 			s.window.Flash(true)
 		}

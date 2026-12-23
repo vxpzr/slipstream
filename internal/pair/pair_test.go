@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -361,7 +362,7 @@ func TestNames(t *testing.T) {
 func TestForgotten(t *testing.T) {
 	host, guest := paired(t)
 	forgotten := make(chan string, 4)
-	host.about.Forgotten = func(id string) { forgotten <- id }
+	host.about.Forget = func(id string) error { forgotten <- id; return nil }
 	host.restart(t)
 	until(t, "online", online(host, guest))
 	guest.restart(t) // going away isn't the same
@@ -380,4 +381,40 @@ func TestForgotten(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("never heard")
 	}
+}
+
+// A computer that was away doesn't hear that it was unpaired, so a new pairing has to start
+// with nothing allowed on both sides.
+func TestPairedAgain(t *testing.T) {
+	host, guest := paired(t)
+	guest.Close()
+	if err := host.Unpair(host.Peers()[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	var forgot []string
+	fail := error(nil)
+	forget := func(id string) error { forgot = append(forgot, id); return fail }
+	host.about.Forget, guest.about.Forget = forget, forget
+	host.restart(t)
+	guest.restart(t)
+	again := func() error {
+		code, err := host.ShowCode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = guest.Pair(t.Context(), "127.0.0.1", code.Text)
+		return err
+	}
+	fail = errors.New("the disk is full")
+	if again() == nil || len(host.Peers()) != 0 {
+		t.Error("paired, though it couldn't take back what was allowed")
+	}
+	forgot, fail = nil, nil
+	if err := again(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(forgot, []string{guest.id, host.id}) {
+		t.Error("still allowed:", forgot)
+	}
+	until(t, "online", online(host, guest))
 }

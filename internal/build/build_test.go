@@ -194,13 +194,15 @@ func TestRunStopsEverything(t *testing.T) {
 
 // What somebody allows has to be what they see.
 func TestHiddenLetters(t *testing.T) {
-	for _, command := range []string{"echo \u202eevil", "make\u200b", "make \x1b[2K", "make \x7f", "make\u00a0all"} {
+	for _, command := range []string{"echo \u202eevil", "make\u200b", "make \x1b[2K", "make \x7f", "make\u00a0all",
+		// These count as printable, but look like nothing, like a space, or like another letter.
+		"make\u3164", "make\u115f", "make\u1160", "make\uffa0", "make\u2800", "make\u034f", "make\ufe0f", "make\U000e0100", "m\u0430ke"} {
 		data, _ := json.Marshal(map[string]Recipe{"mac": {Build: []string{command}, Files: map[string]string{"a": "a"}}})
 		if _, err := Parse(data); err == nil {
 			t.Errorf("took %q", command)
 		}
 	}
-	data, _ := json.Marshal(map[string]Recipe{"mac": {Build: []string{"echo \"Größe 大\"\t&& make"}, Files: map[string]string{"a": "a"}}})
+	data, _ := json.Marshal(map[string]Recipe{"mac": {Build: []string{"echo \"~ %A% $(b) `c`\"\t&& make"}, Files: map[string]string{"a": "a"}}})
 	if _, err := Parse(data); err != nil {
 		t.Error(err)
 	}

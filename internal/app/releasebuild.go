@@ -37,6 +37,8 @@ type SystemPlan struct {
 	Test   []string `json:"test"`
 	Files  []string `json:"files"`
 	Clean  []string `json:"clean"` // what runs in Windows Sandbox
+	// Network is whether that can use the internet and the user's own network.
+	Network bool `json:"network"`
 	// Sandbox is whether this computer can do that: ready, off or none.
 	Sandbox build.SandboxState `json:"sandbox"`
 	// Computer is a paired one that can build this, and Online whether it could do so now.
@@ -171,7 +173,7 @@ func (s *ReleaseService) Plan(ctx context.Context, path string, repo git.Slug, c
 				continue
 			}
 			here := system == s.system()
-			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}"), Clean: append([]string{}, recipe.CleanTest...), Sandbox: build.Sandbox(), GitHub: recipe.GitHub != ""}
+			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}"), Clean: append([]string{}, recipe.CleanTest...), Network: recipe.CleanNetwork, Sandbox: build.Sandbox(), GitHub: recipe.GitHub != ""}
 			if p := s.helper(system); p != nil && !here {
 				next.Computer, next.Online = p.Name, p.Online
 			}

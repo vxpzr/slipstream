@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"log"
 	"net"
 	"net/netip"
 	"slices"
@@ -56,11 +57,14 @@ type Config struct {
 	Paired       func(Peer) // somebody used the code
 	// Heard is given what a paired computer sends, one after the other. The next message
 	// waits until it returns.
-	Heard     func(from Peer, what string, body json.RawMessage)
-	Gone      func(id string) // the connection to a paired computer ended
-	Forgotten func(id string) // the other computer ended the pairing
-	Local     bool            // stay on this computer, for tests
-	Port      int
+	Heard func(from Peer, what string, body json.RawMessage)
+	Gone  func(id string) // the connection to a paired computer ended
+	// Forget takes back everything that a computer was allowed. It is asked to when the other
+	// computer ends the pairing, and before every new one: whoever was away when the last one
+	// ended never heard of it.
+	Forget func(id string) error
+	Local  bool // stay on this computer, for tests
+	Port   int
 }
 
 // Node is this computer, as the others see it.
@@ -390,6 +394,11 @@ func (n *Node) pairAsHost(l *link, state tls.ConnectionState, id string) {
 }
 
 func (n *Node) add(peer Peer) error {
+	if n.about.Forget != nil { // without the lock, because it may ask who is paired
+		if err := n.about.Forget(peer.ID); err != nil {
+			return err
+		}
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	before := n.peers
@@ -698,8 +707,10 @@ func (n *Node) talk(l *link, id string) bool {
 		delete(n.links, id)
 	}
 	n.mu.Unlock()
-	if forgotten && n.about.Forgotten != nil {
-		n.about.Forgotten(id)
+	if forgotten && n.about.Forget != nil {
+		if err := n.about.Forget(id); err != nil {
+			log.Printf("taking back what a computer was allowed: %v", err)
+		}
 	}
 	if n.about.Gone != nil {
 		n.about.Gone(id) // even if there is a new connection: what was going on is lost

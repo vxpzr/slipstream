@@ -17,6 +17,7 @@
       <p>Then, in Windows Sandbox if it is turned on here:</p>
       <pre>{#each g.clean as command, i (i)}<span>{command}
 </span>{/each}</pre>
+      <p>{#if g.network}<b>This test can use the internet and your own network</b>, and it can read the code and the files.{:else}This test has no internet, and can’t reach your own network.{/if}</p>
     {/if}
     <p>{g.clean?.length ? 'Everything outside Sandbox' : 'They'} can do anything you can do in a terminal, and so can the scripts they start. Only allow this if you started it. After this, {g.computer} can build this repository here without asking, until the commands change.</p>
     <div class="acts">
