@@ -70,7 +70,7 @@ func fixFor(goos, message string, has func(string) bool) *Fix {
 	case windows && noGit.MatchString(message):
 		f.ID, f.Title = "windows-git", "Install Git"
 		f.Text = "Slipstream needs Git, and it isn't on this computer."
-		f.Command = "winget install --id Git.Git --exact --source winget --accept-package-agreements --accept-source-agreements"
+		f.Command = wingetCommand("Git.Git")
 		f.Note = "This downloads Git for Windows with Microsoft's winget and accepts their terms. Windows may ask for permission."
 		f.Link, f.Page = "https://git-scm.com/downloads/win", "Download it yourself"
 		if !has("winget") {
@@ -155,6 +155,9 @@ func (s *FixService) Check(ctx context.Context) *Fix {
 func (s *FixService) Run(ctx context.Context, id, name, email string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
+	if tool, ok := strings.CutPrefix(id, "tool-"); ok {
+		return installTool(ctx, tool)
+	}
 	switch runtime.GOOS + " " + id {
 	case "darwin xcode-license":
 		// macOS shows its own password window for this.
@@ -176,11 +179,10 @@ func (s *FixService) Run(ctx context.Context, id, name, email string) (string, e
 		}
 		return "done", nil
 	case "windows windows-git":
-		if err := runFix(ctx, "winget", "install", "--id", "Git.Git", "--exact", "--source", "winget",
-			"--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"); err != nil {
+		if err := winget(ctx, "Git.Git"); err != nil {
 			return "", err
 		}
-		findTools()
+		refreshTools()
 	case "windows sandbox":
 		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", turnOnSandbox)
 		git.HideWindow(cmd)
@@ -203,7 +205,10 @@ func (s *FixService) Run(ctx context.Context, id, name, email string) (string, e
 }
 
 func runFix(ctx context.Context, program string, args ...string) error {
-	cmd := exec.CommandContext(ctx, program, args...)
+	return runCommand(exec.CommandContext(ctx, program, args...))
+}
+
+func runCommand(cmd *exec.Cmd) error {
 	git.HideWindow(cmd)
 	out, err := cmd.CombinedOutput()
 	if err == nil {

@@ -3,6 +3,7 @@ import type { Changes, UpdateState } from '../../bindings/github.com/vxpzr/slips
 import { pulls, shared } from './pulls.svelte'
 import { settings } from './settings.svelte'
 import { store, type View } from './store.svelte'
+import { isMac } from './WindowControls.svelte'
 
 /** What comes back after a restart, besides the repository and the window's place. */
 type Page = { view: View; summary: string; body: string; drafts: typeof shared.drafts; unsent: typeof pulls.unsent }
@@ -106,7 +107,11 @@ class Updates {
     if (version.localeCompare(last, undefined, { numeric: true }) > 0) {
       this.updatedFrom = last
       this.changelog()
-    } else localStorage.setItem('version', version)
+    } else {
+      // The Windows installer has asked by now. A Mac has none.
+      if (isMac && !localStorage.getItem('version')) store.toast('Do you build releases? Slipstream can set up the tools for that.', { label: 'Look', run: store.showTools })
+      localStorage.setItem('version', version)
+    }
   }
 
   /** Called when the changelog closes. */

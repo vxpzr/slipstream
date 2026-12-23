@@ -42,8 +42,7 @@
   }
 
   async function again() {
-    const still = await api.Check().catch(() => null)
-    if (!still) return store.fixed(fix)
+    if (await api.Fixed(fix.id).catch(() => false)) return store.fixed(fix)
     problem = "That hasn't worked yet. If it is still installing, wait for it to finish."
   }
 </script>
@@ -65,7 +64,7 @@
   {#if step === 'running'}
     <div class="wait" transition:slide={{ duration: ms(MOVE) }}><Progress percent={0} waiting label="Running" /><span class="muted">Running. This can take a few minutes.</span></div>
   {:else if step === 'started'}
-    <p transition:slide={{ duration: ms(MOVE) }}>Finish in the window that opened, then choose Try again.</p>
+    <p transition:slide={{ duration: ms(MOVE) }}>Finish in the window that opened, then choose {fix.id.startsWith('tool-') ? 'Look again' : 'Try again'}.</p>
   {:else if step === 'restart'}
     <p transition:slide={{ duration: ms(MOVE) }}>It’s on. Restart your computer when it suits you, and it’s ready to use.</p>
   {/if}
@@ -73,7 +72,7 @@
   <div class="acts">
     {#if fix.link}<button class="btn link" onclick={() => store.browse(fix.link)}>{fix.page}</button>{/if}
     {#if step === 'restart'}<button class="btn primary" onclick={close}>Done</button>
-    {:else if !fix.identity && fix.id !== 'sandbox'}<button class={['btn', { primary: !fix.run || step === 'started' }]} disabled={step === 'running'} onclick={again}>Try again</button>{/if}
+    {:else if !fix.identity && fix.id !== 'sandbox'}<button class={['btn', { primary: !fix.run || step === 'started' }]} disabled={step === 'running'} onclick={again}>{fix.id.startsWith('tool-') ? 'Look again' : 'Try again'}</button>{/if}
     {#if fix.run && step !== 'started' && step !== 'restart'}<button class="btn primary" disabled={!ready} onclick={run}>{fix.label}</button>{/if}
   </div>
 </Dialog>

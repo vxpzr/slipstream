@@ -1,8 +1,3 @@
-<script lang="ts" module>
-  // Kept while the app is open, so coming back lands in the same place.
-  let section = $state<'appearance' | 'general' | 'agents' | 'computers' | 'keyboard' | 'account' | 'about'>('appearance')
-</script>
-
 <script lang="ts">
   import { slide } from 'svelte/transition'
   import { AboutService, PullService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
@@ -16,6 +11,7 @@
   import Switch from '../lib/Switch.svelte'
   import Swap from '../lib/Swap.svelte'
   import Tabs from '../lib/Tabs.svelte'
+  import ToolSettings from '../lib/ToolSettings.svelte'
   import { chord, commands, keys } from '../lib/keys.svelte'
   import { MOVE, appear, ms } from '../lib/motion'
   import { settings } from '../lib/settings.svelte'
@@ -24,7 +20,7 @@
 
   const sections = [
     { key: 'appearance', label: 'Appearance' }, { key: 'general', label: 'Git and GitHub' },
-    { key: 'agents', label: 'AI apps' }, { key: 'computers', label: 'Computers' }, { key: 'keyboard', label: 'Keyboard' }, { key: 'account', label: 'Account' },
+    { key: 'agents', label: 'AI apps' }, { key: 'computers', label: 'Computers' }, { key: 'tools', label: 'Tools' }, { key: 'keyboard', label: 'Keyboard' }, { key: 'account', label: 'Account' },
     { key: 'about', label: 'About' },
   ] as const
   const groups = [...new Set(commands.map((c) => c.group))]
@@ -84,14 +80,14 @@
   <nav aria-label="Settings">
     <h1>Settings</h1>
     <div class="sections">
-      <div class="highlight" style:transform="translateY({sections.findIndex((s) => s.key === section) * 36}px)"></div>
+      <div class="highlight" style:transform="translateY({sections.findIndex((s) => s.key === store.section) * 36}px)"></div>
       {#each sections as s}
-        <button class={{ on: section === s.key }} aria-current={section === s.key ? 'page' : undefined} onclick={() => (section = s.key)}>{s.label}</button>
+        <button class={{ on: store.section === s.key }} aria-current={store.section === s.key ? 'page' : undefined} onclick={() => (store.section = s.key)}>{s.label}</button>
       {/each}
     </div>
   </nav>
   <div class="page">
-    <Swap value={section} id={(s) => s} y={8}>
+    <Swap value={store.section} id={(s) => s} y={8}>
       {#snippet children(s)}
         <div class="scroll"><div class="column">
           {#if s === 'appearance'}
@@ -142,6 +138,8 @@
             <AgentSettings />
           {:else if s === 'computers'}
             <ComputerSettings />
+          {:else if s === 'tools'}
+            <ToolSettings />
           {:else if s === 'keyboard'}
             <div class="intro">
               <p>Click a shortcut, then press the new keys. Backspace removes it, and Esc cancels.</p>

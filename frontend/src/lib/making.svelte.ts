@@ -10,10 +10,12 @@ export type { BuildPlan }
 type Step = { name: string; command: boolean; percent: number; state: string; started: number; finished: number }
 export type Job = { release: number; tag: string; system: string; computer: string; github: boolean; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean }
 /** A build that this computer does for a paired one. */
-export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[]; clean: string[]; network: boolean }
+export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[]; clean: string[]; network: boolean; lacks: string[] }
 
 const KEPT = 2000 // lines of each step
 export const systemName = (system: string) => ({ windows: 'Windows', mac: 'Mac', linux: 'Linux' })[system] ?? system
+
+export const listOf = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1')
 
 /** Building the files of a release, on this computer or on a paired one. */
 class Making {
@@ -39,6 +41,7 @@ class Making {
       const g = e.data
       this.guest = g.state === 'running' ? g : null
       if (g.state === 'passed') store.toast(`Built ${g.repo} ${g.tag} for ${g.computer}`)
+      if (g.state === 'failed' && g.lacks?.length) store.toast(`To build ${g.repo} for ${g.computer}, this computer needs ${listOf(g.lacks)} first.`, { label: 'Set up', run: store.showTools }, true)
     })
   }
 

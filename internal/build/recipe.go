@@ -34,7 +34,12 @@ type Recipe struct {
 	// GitHub is the workflow that can build this too, such as build.yml. It has to keep each
 	// file under the name people download, and take the system to build as an input.
 	GitHub string `json:"github,omitempty"`
+	// Needs names the tools that have to be there, from Tools.
+	Needs []string `json:"needs,omitempty"`
 }
+
+// Tools are the names that needs can have. Slipstream knows how to install each.
+var Tools = []string{"go", "node", "wails", "nsis"}
 
 // Systems are the names that a release file knows.
 var Systems = []string{"windows", "mac", "linux"}
@@ -79,6 +84,11 @@ func Parse(data []byte) (map[string]Recipe, error) {
 		if system != "windows" && (len(r.CleanTest) > 0 || r.CleanNetwork) {
 			return nil, wrong("can't have a cleanTest. Only windows can")
 		}
+		for _, tool := range r.Needs {
+			if !slices.Contains(Tools, tool) || tool == "nsis" && system != "windows" {
+				return nil, wrong(fmt.Sprintf("can't need %q. It can be go, node, wails or, for windows, nsis", tool))
+			}
+		}
 		for _, command := range slices.Concat(r.Commands(), r.CleanTest) {
 			if strings.TrimSpace(command) == "" || strings.ContainsAny(command, "\r\n\x00") {
 				return nil, wrong("has a command that is empty or longer than one line")
@@ -115,7 +125,7 @@ func (r Recipe) Commands() []string { return slices.Concat(r.Build, r.Test) }
 
 // Key is different whenever anything that runs on a computer is. It is what somebody allows.
 func (r Recipe) Key() string {
-	r.GitHub = ""
+	r.GitHub, r.Needs = "", nil
 	data, _ := json.Marshal(r)
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])

@@ -132,6 +132,7 @@ On a Mac, use `⌘` in place of `Ctrl`.
 | Compare images side by side, with a slider or by fading | |
 | Let Claude and other AI apps help, asking you first | |
 | Fix setup problems for you, such as a missing Git | |
+| Install the tools for building releases | |
 | Browse history, with a branch graph | |
 | Create and switch branches | |
 | Fetch, pull, push and publish | |
@@ -146,7 +147,7 @@ On a Mac, use `⌘` in place of `Ctrl`.
 
 **`wails3` is not recognised.** Open a new terminal. If that doesn't help, add Go's `bin` folder to your PATH. On Windows it is usually `C:\Users\<you>\go\bin`.
 
-**"Git was not found."** Install Git, then restart Slipstream.
+**"Git was not found."** Slipstream offers to install it. You can also do that in **Settings** > **Tools**.
 
 **A private repository won't clone.** On a Mac, sign in to GitHub in Slipstream first. On Windows, Git signs in by itself and may open a window asking you to. In both cases, use an account that can see the repository.
 
@@ -186,7 +187,7 @@ The app is then in the `bin` folder. On Windows, open `bin\slipstream.exe`.
 
 Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).
 
-**Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, and push. Then open **Releases** in Slipstream, start a release, and build its files there, on a paired computer or on GitHub. The tag is made when you publish. What gets built is in [`.slipstream/release.json`](.slipstream/release.json).
+**Making a release:** set the version in `build/config.yml`, run `wails3 task common:update:build-assets`, check what changed, and push. Then open **Releases** in Slipstream, start a release, and build its files there, on a paired computer or on GitHub. The tag is made when you publish. What gets built, and which tools that needs, is in [`.slipstream/release.json`](.slipstream/release.json). Slipstream installs missing tools in **Settings** > **Tools**.
 
 ## Licence
 

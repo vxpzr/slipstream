@@ -1,5 +1,6 @@
 {
   "windows": {
+    "needs": ["go", "node", "wails", "nsis"],
     "github": "build.yml",
     "build": [
       "node build/check-version.mjs",
@@ -19,6 +20,7 @@
     ]
   },
   "mac": {
+    "needs": ["go", "node", "wails"],
     "build": ["node build/check-version.mjs", "wails3 task darwin:package:dmg"],
     "github": "build.yml",
     "test": ["go vet . ./internal/...", "go test . ./internal/..."],

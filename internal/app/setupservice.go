@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"log"
 	"os"
@@ -27,7 +28,8 @@ type SetupInfo struct {
 	Mode    string `json:"mode"` // install, update or remove
 	Folder  string `json:"folder"`
 	Version string `json:"version"`
-	Now     bool   `json:"now"` // the user already said yes, so start at once
+	Now     bool   `json:"now"`   // the user already said yes, so start at once
+	Lacks   []Tool `json:"lacks"` // tools that this can install as well
 }
 
 // newSetup takes what follows --setup: install or remove, the program that does the
@@ -53,7 +55,30 @@ func exists(path string) bool {
 	return err == nil
 }
 
-func (s *SetupService) Info() SetupInfo { return s.info }
+func (s *SetupService) Info() SetupInfo {
+	s.info.Lacks = []Tool{}
+	if s.info.Mode != "install" || !hasProgram("winget") {
+		return s.info
+	}
+	refreshTools()
+	for _, t := range knownTools {
+		if t.find() == "" {
+			s.info.Lacks = append(s.info.Lacks, Tool{ID: t.id, Name: t.name})
+		}
+	}
+	return s.info
+}
+
+// Add installs a tool that the user ticked.
+func (s *SetupService) Add(ctx context.Context, id string) error {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
+	defer cancel()
+	_, err := installTool(ctx, id)
+	if err != nil {
+		log.Printf("setup: adding %s: %v", id, err)
+	}
+	return err
+}
 
 // ChooseFolder shows the system folder picker. It returns nothing if the user cancels.
 func (s *SetupService) ChooseFolder(current string) (string, error) {
@@ -224,10 +249,14 @@ func runSetup(args []string) {
 		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		Windows:  application.WindowsOptions{WebviewUserDataPath: filepath.Join(filepath.Dir(self), "view")},
 	})
+	height := 480
+	if len(setup.Info().Lacks) > 0 { // there is more to choose
+		height = 560
+	}
 	window := setup.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            title,
 		Width:            560,
-		Height:           480,
+		Height:           height,
 		DisableResize:    true,
 		Frameless:        true,
 		BackgroundColour: application.NewRGB(27, 27, 27),

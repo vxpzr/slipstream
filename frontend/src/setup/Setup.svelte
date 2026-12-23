@@ -20,9 +20,18 @@
   let folder = $state('')
   let shortcut = $state(false)
   let problem = $state('')
+  let git = $state(true)
+  let tools = $state(false)
+  let adding = $state('') // the name of a tool
+  let failed = $state.raw<string[]>([])
   let drawn = $state(0)
   let landed = $state(false)
   let time = $state(calm ? 0 : 800)
+
+  const lacks = $derived(info?.lacks ?? [])
+  const noGit = $derived(lacks.some((t) => t.id === 'git'))
+  const others = $derived(lacks.filter((t) => t.id !== 'git'))
+  const listOf = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1')
 
   const removing = $derived(info?.mode === 'remove')
   const words = $derived({
@@ -65,6 +74,13 @@
       return
     }
     await moving
+    failed = []
+    for (const t of lacks) {
+      if (!(t.id === 'git' ? git : tools)) continue
+      adding = t.name
+      await SetupService.Add(t.id).catch(() => (failed = [...failed, t.name]))
+    }
+    adding = ''
     await draw(removing ? 0 : 1, 360)
     step = 'done'
   }
@@ -90,7 +106,7 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Tab') keyboard = true
-    if (e.key === 'Escape' && step !== 'working') close()
+    if (e.key === 'Escape' && (step !== 'working' || adding)) close()
   }
 
   /** The main button of each screen takes the focus, so Enter always moves on. */
@@ -102,7 +118,7 @@
 <svelte:window {onkeydown} />
 
 <main class={{ keyboard }}>
-  <button class="close" aria-label="Close" title="Close" disabled={step === 'working'} onclick={close}>
+  <button class="close" aria-label="Close" title="Close" disabled={step === 'working' && !adding} onclick={close}>
     <svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.500.5l-9 9" /></svg>
   </button>
 
@@ -127,17 +143,36 @@
                   <span class="box"><Icon name="check" size={12} /></span>
                   Add a desktop shortcut
                 </label>
+                {#if noGit}
+                  <label>
+                    <input type="checkbox" bind:checked={git} />
+                    <span class="box"><Icon name="check" size={12} /></span>
+                    Install Git, which Slipstream needs
+                  </label>
+                {/if}
+                {#if others.length}
+                  <label title={listOf(others.map((t) => t.name))}>
+                    <input type="checkbox" bind:checked={tools} />
+                    <span class="box"><Icon name="check" size={12} /></span>
+                    Add tools for building releases
+                  </label>
+                {/if}
+                {#if noGit || others.length}
+                  <p class="small">{(noGit && git) || tools
+                    ? `Downloads ${listOf([...(noGit && git ? ['Git'] : []), ...(tools ? others.map((t) => t.name) : [])])} and accepts the makers' terms. Windows may ask for permission.`
+                    : 'You can add these later in Settings, under Tools.'}</p>
+                {/if}
               {/if}
               <div class="actions">
                 {#if removing}<button class="btn" onclick={close}>Keep it</button>{/if}
                 <button class="btn primary" {@attach focus} onclick={run}>{words.go}</button>
               </div>
             {:else if s === 'working'}
-              <h1>{words.busy}<span class="dots"><i>.</i><i>.</i><i>.</i></span></h1>
-              <p>This only takes a moment.</p>
+              <h1>{adding ? `Adding ${adding}` : words.busy}<span class="dots"><i>.</i><i>.</i><i>.</i></span></h1>
+              <p>{adding ? 'This can take a few minutes. Slipstream itself is ready.' : 'This only takes a moment.'}</p>
             {:else if s === 'done'}
               <h1>{words.done}</h1>
-              <p>{removing ? 'Thanks for trying it.' : 'You can find it in the Start menu.'}</p>
+              <p>{removing ? 'Thanks for trying it.' : failed.length ? `${listOf(failed)} couldn't be added. You can try again in Settings, under Tools.` : 'You can find it in the Start menu.'}</p>
               <div class="actions">
                 {#if removing}
                   <button class="btn primary" {@attach focus} onclick={close}>Close</button>
@@ -194,6 +229,8 @@
   input:checked + .box { background: var(--accent); box-shadow: none; }
   input:checked + .box :global(svg) { transform: scale(1); }
   input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .small { align-self: flex-start; min-height: 36px; margin-top: 10px; font-size: 12px; line-height: 1.5; text-align: left; }
 
   .actions { display: flex; gap: 8px; margin-top: 22px; }
   .actions .btn { height: 36px; min-width: 116px; padding: 0 20px; border-radius: 8px; }

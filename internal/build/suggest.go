@@ -38,13 +38,13 @@ func Suggest(dir string) []byte {
 	case strings.Contains(module, "github.com/wailsapp/wails/v3") && tasks != "":
 		app, test := name(wailsName, tasks), []string{"go test ./..."}
 		recipes = both(
-			Recipe{Build: []string{"wails3 package"}, Test: test, Files: map[string]string{"bin/" + app + "-amd64-installer.exe": app + "-Setup.exe"}},
-			Recipe{Build: []string{"wails3 task darwin:package:dmg"}, Test: test, Files: map[string]string{"bin/" + app + ".dmg": app + "-Mac.dmg"}})
+			Recipe{Needs: []string{"go", "node", "wails", "nsis"}, Build: []string{"wails3 package"}, Test: test, Files: map[string]string{"bin/" + app + "-amd64-installer.exe": app + "-Setup.exe"}},
+			Recipe{Needs: []string{"go", "node", "wails"}, Build: []string{"wails3 task darwin:package:dmg"}, Test: test, Files: map[string]string{"bin/" + app + ".dmg": app + "-Mac.dmg"}})
 	case module != "" && hasMain(dir):
 		app, test := name(goModule, module), []string{"go test ./..."}
 		recipes = both(
-			Recipe{Build: []string{"go build -trimpath -o bin/" + app + ".exe ."}, Test: test, Files: map[string]string{"bin/" + app + ".exe": app + "-Windows.exe"}},
-			Recipe{Build: []string{"go build -trimpath -o bin/" + app + " ."}, Test: test, Files: map[string]string{"bin/" + app: app + "-Mac"}})
+			Recipe{Needs: []string{"go"}, Build: []string{"go build -trimpath -o bin/" + app + ".exe ."}, Test: test, Files: map[string]string{"bin/" + app + ".exe": app + "-Windows.exe"}},
+			Recipe{Needs: []string{"go"}, Build: []string{"go build -trimpath -o bin/" + app + " ."}, Test: test, Files: map[string]string{"bin/" + app: app + "-Mac"}})
 	case strings.Contains(cargo, "[package]"):
 		app, build, test := name(crateName, cargo), []string{"cargo build --release"}, []string{"cargo test"}
 		recipes = both(
@@ -69,7 +69,7 @@ func Suggest(dir string) []byte {
 		if read("package-lock.json") != "" {
 			install = "npm ci"
 		}
-		r := Recipe{Build: []string{install}, Test: []string{}, Files: map[string]string{}}
+		r := Recipe{Needs: []string{"node"}, Build: []string{install}, Test: []string{}, Files: map[string]string{}}
 		if about.Scripts["build"] != "" {
 			r.Build = append(r.Build, "npm run build")
 		}

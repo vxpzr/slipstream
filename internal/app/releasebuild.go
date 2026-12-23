@@ -45,6 +45,8 @@ type SystemPlan struct {
 	Computer string `json:"computer"`
 	Online   bool   `json:"online"`
 	GitHub   bool   `json:"github"` // it has a workflow for this
+	// Lacks names the tools that this computer has to get first.
+	Lacks []string `json:"lacks"`
 }
 
 type BuildStep struct {
@@ -173,12 +175,13 @@ func (s *ReleaseService) Plan(ctx context.Context, path string, repo git.Slug, c
 				continue
 			}
 			here := system == s.system()
-			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}"), Clean: append([]string{}, recipe.CleanTest...), Network: recipe.CleanNetwork, Sandbox: build.Sandbox(), GitHub: recipe.GitHub != ""}
+			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}"), Clean: append([]string{}, recipe.CleanTest...), Network: recipe.CleanNetwork, Sandbox: build.Sandbox(), GitHub: recipe.GitHub != "", Lacks: []string{}}
 			if p := s.helper(system); p != nil && !here {
 				next.Computer, next.Online = p.Name, p.Online
 			}
 			plan.Systems = append(plan.Systems, next)
 			if here {
+				plan.Systems[len(plan.Systems)-1].Lacks = missingTools(recipe.Needs)
 				plan.Key = recipe.Key()
 				plan.Allowed = allowedBuilds()[allowedName(repo)] == plan.Key
 			}
@@ -276,6 +279,11 @@ func (s *ReleaseService) start(ctx context.Context, path string, repo git.Slug, 
 	here := system == s.system() && !onGitHub
 	if here && recipe.Key() != key {
 		return errors.New("The commands have changed since you saw them. Look them over again.")
+	}
+	if here {
+		if lacks := missingTools(recipe.Needs); len(lacks) > 0 {
+			return fmt.Errorf("This computer needs %s first. Get it in Settings, under Tools.", listOf(lacks))
+		}
 	}
 
 	job := &buildJob{repo: repo, commit: draft.Commit, key: recipe.Key(), recipe: recipe, done: make(chan struct{})}

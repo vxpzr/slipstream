@@ -65,6 +65,8 @@ class Store {
   guard = $state.raw<Finding[] | null>(null)
   /** Something outside Slipstream that a command can put right. */
   fixing = $state.raw<Fix | null>(null)
+  /** The page of Settings. It is kept while the app is open, so coming back lands in the same place. */
+  section = $state<'appearance' | 'general' | 'agents' | 'computers' | 'tools' | 'keyboard' | 'account' | 'about'>('appearance')
   /** The code editor on this computer, if there is one. */
   editor = $state('')
 
@@ -1100,7 +1102,8 @@ class Store {
   /** Carries on after a fix. */
   async fixed(fix: Fix) {
     this.fixing = null
-    this.toast(fix.id === 'sandbox' ? 'Windows Sandbox is ready.' : fix.identity ? 'Git knows who you are now. Try that again.' : 'That worked. Git is ready.')
+    if (fix.id.startsWith('tool-') || fix.id === 'sandbox') return this.toast(fix.id === 'sandbox' ? 'Windows Sandbox is ready.' : `${fix.title.replace('Install ', '')} is ready.`)
+    this.toast( fix.identity ? 'Git knows who you are now. Try that again.' : 'That worked. Git is ready.')
     if (this.repo) return this.refresh()
     try {
       const repo = await api.InitialRepo()
@@ -1108,6 +1111,11 @@ class Store {
     } catch (e) {
       this.fail(e)
     }
+  }
+
+  showTools = () => {
+    this.section = 'tools'
+    this.view = 'settings'
   }
 
   dismiss(id: number) {

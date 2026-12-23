@@ -6,7 +6,7 @@
   import Mark from './Mark.svelte'
   import Progress from './Progress.svelte'
   import { computers } from './computers.svelte'
-  import { making, systemName } from './making.svelte'
+  import { listOf, making, systemName } from './making.svelte'
   import { MOVE, ms } from './motion'
   import type { Release } from './releases.svelte'
   import { store } from './store.svelte'
@@ -18,7 +18,7 @@
 
   // Fetching or committing can change what there is to build.
   $effect(() => {
-    void [r.id, r.commit, store.status, computers.list]
+    void [r.id, r.commit, store.status, store.fixing, computers.list]
     untrack(() => void making.look(r))
   })
   $effect(() => {
@@ -87,12 +87,15 @@
       {#if running}<button class="btn" onclick={() => making.stop(s.system)}>Stop</button>
       {:else}
         {#if s.github && !job?.ready}<button class="btn" title="Takes the files from GitHub’s build of this commit, and starts one if there is none" disabled={making.busy} onclick={() => making.start(r, known!, s.system, false, true)}>Use GitHub</button>{/if}
-        {#if s.here || s.online || job?.ready}
+        {#if s.here && s.lacks?.length && !job?.ready}<button class="btn" onclick={store.showTools}>Set up…</button>
+        {:else if s.here || s.online || job?.ready}
           <button class="btn" disabled={making.busy} onclick={() => making.start(r, known!, s.system)}>{job?.ready ? 'Send again' : !job || job.github ? (s.here ? 'Build here' : 'Build there') : job.state === 'passed' ? 'Build again' : 'Try again'}</button>
         {/if}
       {/if}
     </div>
-    {#if s.here && s.clean?.length && s.sandbox !== 'ready'}
+    {#if s.here && s.lacks?.length}
+      <div class="line sand" transition:slide={{ duration: ms(MOVE) }}><span class="grow muted">To build this here, your computer needs {listOf(s.lacks)} first.</span></div>
+    {:else if s.here && s.clean?.length && s.sandbox !== 'ready'}
       <div class="line sand">
         <span class="grow muted">{s.sandbox === 'off' ? 'The test in a clean Windows is skipped, because Windows Sandbox is off.' : 'The test in a clean Windows is skipped, because this edition of Windows doesn’t have Sandbox.'}</span>
         {#if s.sandbox === 'off'}<button class="btn" disabled={running} onclick={() => making.sandbox()}>Turn it on…</button>{/if}

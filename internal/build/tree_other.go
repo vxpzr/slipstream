@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -24,7 +25,28 @@ const marker = "slipstream-path:"
 
 // Path is where the commands find their programs. An app that is opened from Finder isn't
 // told what the user added in their shell, so this asks the shell.
-var Path = sync.OnceValue(func() string {
+func Path() string {
+	pathLock.Lock()
+	defer pathLock.Unlock()
+	if knownPath == "" {
+		knownPath = askPath()
+	}
+	return knownPath
+}
+
+var (
+	pathLock  sync.Mutex
+	knownPath string
+)
+
+// ForgetPath makes Path ask again, for when something was installed.
+func ForgetPath() {
+	pathLock.Lock()
+	defer pathLock.Unlock()
+	knownPath = ""
+}
+
+func askPath() string {
 	path := os.Getenv("PATH")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -38,8 +60,12 @@ var Path = sync.OnceValue(func() string {
 			}
 		}
 	}
+	// Go's own places. Its installer only tells shells that are opened later.
+	if home, err := os.UserHomeDir(); err == nil && runtime.GOOS == "darwin" {
+		path += ":/usr/local/go/bin:" + filepath.Join(home, "go", "bin")
+	}
 	return path
-})
+}
 
 // startTree starts a program in a group, which everything it starts belongs to as well.
 func startTree(cmd *exec.Cmd) (stop func(), err error) {

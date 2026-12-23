@@ -23,6 +23,9 @@ func shell(command string) *exec.Cmd {
 // Path is where the commands find their programs, or nothing to leave it as it is.
 func Path() string { return "" }
 
+// ForgetPath makes Path look again.
+func ForgetPath() {}
+
 var resume = windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProcess")
 
 // startTree starts a program in a job, which everything it starts belongs to as well.
