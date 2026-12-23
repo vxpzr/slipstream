@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/netip"
@@ -53,8 +54,12 @@ type Config struct {
 	Save         func([]Peer) error
 	Changed      func()     // something that Peers or Showing return is different
 	Paired       func(Peer) // somebody used the code
-	Local        bool       // stay on this computer, for tests
-	Port         int
+	// Heard is given what a paired computer sends, one after the other. The next message
+	// waits until it returns.
+	Heard func(from Peer, what string, body json.RawMessage)
+	Gone  func(id string) // the connection to a paired computer ended
+	Local bool            // stay on this computer, for tests
+	Port  int
 }
 
 // Node is this computer, as the others see it.
@@ -484,6 +489,30 @@ func (n *Node) dial(ctx context.Context, address, protocol string, check func(id
 	return &link{Conn: secure}, nil
 }
 
+// ErrGone is for a computer that there is no connection to.
+var ErrGone = errors.New("The other computer isn't connected.")
+
+// Send gives a paired computer something to do or to know.
+func (n *Node) Send(id, what string, body any) error {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	n.mu.Lock()
+	l := n.links[id]
+	n.mu.Unlock()
+	if l == nil {
+		return ErrGone
+	}
+	if err := l.send(message{Kind: "work", Text: what, Body: data}); err == errTooLong {
+		return err
+	} else if err != nil {
+		l.Close() // half a message may be on its way, so nothing more can follow
+		return ErrGone
+	}
+	return nil
+}
+
 // Unpair forgets a computer. It takes effect here at once, and there as soon as it hears.
 func (n *Node) Unpair(id string) error {
 	n.mu.Lock()
@@ -635,6 +664,20 @@ func (n *Node) talk(l *link, id string) bool {
 		if err != nil {
 			break
 		}
+		if m.Kind == "work" && n.about.Heard != nil {
+			n.mu.Lock()
+			p := n.find(id)
+			ok := p != nil && n.links[id] == l // and not unpaired since
+			var from Peer
+			if ok {
+				from = *p
+			}
+			n.mu.Unlock()
+			if !ok {
+				break
+			}
+			n.about.Heard(from, m.Text, m.Body)
+		}
 		if m.Kind == "bye" {
 			n.mu.Lock()
 			if n.links[id] == l {
@@ -647,10 +690,14 @@ func (n *Node) talk(l *link, id string) bool {
 		}
 	}
 	n.mu.Lock()
-	if n.links[id] == l {
+	replaced := n.links[id] != nil && n.links[id] != l
+	if !replaced {
 		delete(n.links, id)
 	}
 	n.mu.Unlock()
+	if n.about.Gone != nil {
+		n.about.Gone(id) // even if there is a new connection: what was going on is lost
+	}
 	n.about.Changed()
 	return true
 }

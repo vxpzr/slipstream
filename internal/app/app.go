@@ -52,10 +52,11 @@ func Run(files Files) {
 	accounts := NewAccountService()
 	git.GitHubToken = accounts.github.Token
 	pulls := &PullService{repos: repos, github: accounts.github}
-	releases := &ReleaseService{repos: repos, github: accounts.github}
+	releases := &ReleaseService{repos: repos, github: accounts.github, jobs: map[string]*buildJob{}}
 	emit := func(name string, data any) { releases.app.Event.Emit(name, data) }
 	releases.emit = emit
-	computers := &ComputerService{emit: emit}
+	computers := &ComputerService{emit: emit, heard: releases.heard, gone: releases.gone}
+	releases.others = computers
 	about := &AboutService{}
 	updates := &UpdateService{resumed: resumed}
 	fixes := &FixService{accounts: accounts}
@@ -115,7 +116,7 @@ func Run(files Files) {
 		options.X, options.Y, options.Width, options.Height = resumed.X, resumed.Y, resumed.Width, resumed.Height
 	}
 	updates.window = app.Window.NewWithOptions(options)
-	agents.window = updates.window
+	agents.window, releases.window = updates.window, updates.window
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

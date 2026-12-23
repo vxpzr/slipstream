@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte'
   import Mark from './Mark.svelte'
   import Progress from './Progress.svelte'
+  import { computers } from './computers.svelte'
   import { making, systemName } from './making.svelte'
   import { MOVE, ms } from './motion'
   import type { Release } from './releases.svelte'
@@ -12,13 +13,12 @@
 
   let { release: r }: { release: Release } = $props()
   const known = $derived(making.plan?.id === making.idOf(r) ? making.plan.plan : null)
-  const job = $derived(making.of(r))
-  const going = $derived(job?.state === 'running')
+  const going = $derived(making.going(r))
   let sure = $state(false)
 
   // Fetching or committing can change what there is to build.
   $effect(() => {
-    void [r.id, r.commit, store.status]
+    void [r.id, r.commit, store.status, computers.list]
     untrack(() => void making.look(r))
   })
   $effect(() => {
@@ -48,6 +48,16 @@
   }
 
   const files = $derived(r.files?.length ?? 0)
+  void computers.load()
+
+  type System = NonNullable<NonNullable<typeof known>['systems']>[number]
+  function about(s: System) {
+    const names = (s.files ?? []).map((f) => f.replaceAll('{version}', r.tag.replace(/^v/, ''))).join(', ')
+    if (s.here) return names
+    if (s.online) return `${names}, on ${s.computer}`
+    if (s.computer) return `${s.computer} isn't connected. Open Slipstream there, on the same network.`
+    return `Pair a ${s.system === 'mac' ? 'Mac' : `${systemName(s.system)} computer`} in Settings to build it from here, or open this draft in Slipstream there.`
+  }
 </script>
 
 {#if known?.newest}
@@ -67,27 +77,28 @@
 {/if}
 
 {#each known?.systems ?? [] as s (s.system)}
+  {const job = $derived(making.of(r, s.system))}
+  {const running = $derived(job?.state === 'running')}
   <div class="card">
     <div class="line top">
-      {#if s.here && job}<Mark state={job.state} />{/if}
-      <div class="grow"><strong>{systemName(s.system)}</strong>
-        <div class="muted truncate">{s.here ? (s.files ?? []).map((f) => f.replaceAll('{version}', r.tag.replace(/^v/, ''))).join(', ') : `Open this draft in Slipstream on a ${s.system === 'mac' ? 'Mac' : `${systemName(s.system)} computer`} to build it there.`}</div>
-      </div>
-      {#if s.here}
-        {#if going}<button class="btn" onclick={() => making.stop()}>Stop</button>
-        {:else}<button class="btn" disabled={making.busy || making.state?.state === 'running'} onclick={() => making.start(r, known!)}>{job?.ready ? 'Send again' : job?.state === 'passed' ? 'Build again' : job ? 'Try again' : 'Build here'}</button>{/if}
+      {#if job}<Mark state={job.state} />{/if}
+      <div class="grow"><strong>{systemName(s.system)}</strong><div class="muted">{about(s)}</div></div>
+      {#if running}<button class="btn" onclick={() => making.stop(s.system)}>Stop</button>
+      {:else if s.here || s.online || job?.ready}
+        <button class="btn" disabled={making.busy} onclick={() => making.start(r, known!, s.system)}>{job?.ready ? 'Send again' : job?.state === 'passed' ? 'Build again' : job ? 'Try again' : s.here ? 'Build here' : 'Build there'}</button>
       {/if}
     </div>
-    {#if s.here && job}
+    {#if job}
       <div class="steps" transition:slide={{ duration: ms(MOVE) }}>
+        {#if job.asking && running}<p class="ask" role="status" transition:slide={{ duration: ms(MOVE) }}>{job.computer} is asking whether it may build this. Say yes there.</p>{/if}
         {#each job.steps as step, i (i)}
-          {const lines = $derived(making.logs[i])}
-          {const shown = $derived(making.isOpen(i) && !!lines?.length)}
-          <button class="line step" aria-expanded={shown} disabled={!lines?.length} onclick={() => making.toggle(i)}>
+          {const lines = $derived(making.logs[`${job.system}|${i}`])}
+          {const shown = $derived(making.isOpen(job, i) && !!lines?.length)}
+          <button class="line step" aria-expanded={shown} disabled={!lines?.length} onclick={() => making.toggle(job, i)}>
             <Mark state={step.state} /><span class={['truncate grow', { code: step.command }]}>{step.name}</span><span class="muted time">{['waiting', 'skipped'].includes(step.state) ? '' : took(step.started, step.finished)}</span>
           </button>
-          {#if i === job.steps.length - 1 && step.state === 'running'}
-            <div class="bar" transition:slide={{ duration: ms(MOVE) }}><Progress percent={job.percent} waiting={job.percent === 100} label="Sending the files" /></div>
+          {#if step.percent > 0 && step.state === 'running'}
+            <div class="bar" transition:slide={{ duration: ms(MOVE) }}><Progress percent={step.percent} waiting={step.percent === 100} label={step.name} /></div>
           {/if}
           {#if shown}
             <div class="log" transition:slide={{ duration: ms(MOVE) }}><pre {@attach follow}>{lines!.join('\n')}</pre></div>
@@ -118,5 +129,6 @@
   .log { margin: 2px 14px 8px 35px; border-radius: 8px; background: var(--panel); }
   pre { margin: 0; max-height: 300px; padding: 12px 14px; overflow: auto; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .bad { margin: 0 0 12px; color: var(--del); overflow-wrap: anywhere; }
+  .ask { margin: 8px 14px 10px; color: var(--warn); }
   .why { margin: 6px 14px 10px 35px; }
 </style>

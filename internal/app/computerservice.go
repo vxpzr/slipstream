@@ -17,7 +17,9 @@ import (
 
 // ComputerService pairs this computer with others of the same person.
 type ComputerService struct {
-	emit func(event string, data any)
+	emit  func(event string, data any)
+	heard func(from pair.Peer, what string, body json.RawMessage)
+	gone  func(id string)
 
 	mu     sync.Mutex
 	node   *pair.Node
@@ -88,7 +90,7 @@ func (s *ComputerService) start() (*pair.Node, error) {
 	s.node, err = pair.Start(pair.Config{
 		Name: strings.TrimSuffix(name, ".local"), System: build.Here(), Key: key, Local: pairHere != "",
 		Peers: savedComputers(), Save: func(peers []pair.Peer) error { return saveConfig(computersFile, peers) },
-		Changed: s.changed, Paired: func(p pair.Peer) { s.emit("computer-paired", p) },
+		Changed: s.changed, Paired: func(p pair.Peer) { s.emit("computer-paired", p) }, Heard: s.heard, Gone: s.gone,
 	})
 	return s.node, err
 }
@@ -144,5 +146,21 @@ func (s *ComputerService) Unpair(id string) error {
 	if err != nil {
 		return err
 	}
-	return node.Unpair(id)
+	if err := node.Unpair(id); err != nil {
+		return err
+	}
+	return forgetAllowed(id)
+}
+
+// peers and send are for the builds that computers do for each other.
+func (s *ComputerService) peers() []pair.Peer { return s.State().Computers }
+
+func (s *ComputerService) send(id, what string, body any) error {
+	s.mu.Lock()
+	node := s.node
+	s.mu.Unlock()
+	if node == nil {
+		return pair.ErrGone
+	}
+	return node.Send(id, what, body)
 }

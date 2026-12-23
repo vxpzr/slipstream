@@ -26,7 +26,11 @@ type message struct {
 	System string `json:"system,omitempty"`
 	Proof  []byte `json:"proof,omitempty"`
 	Text   string `json:"text,omitempty"`
+	// Body goes with the kind "work". Its meaning is up to those who use this package.
+	Body json.RawMessage `json:"body,omitempty"`
 }
+
+var errTooLong = errors.New("that message is too long")
 
 // link is a connection that sends whole messages.
 type link struct {
@@ -40,7 +44,7 @@ func (l *link) send(m message) error {
 		return err
 	}
 	if len(data) > maxMessage {
-		return errors.New("that message is too long")
+		return errTooLong
 	}
 	l.writing.Lock()
 	defer l.writing.Unlock()

@@ -14,6 +14,7 @@
   import NewRepo from './lib/NewRepo.svelte'
   import Palette from './lib/Palette.svelte'
   import Publish from './lib/Publish.svelte'
+  import GuestBuild from './lib/GuestBuild.svelte'
   import AllowBuild from './lib/AllowBuild.svelte'
   import PublishRelease from './lib/PublishRelease.svelte'
   import Sidebar from './lib/Sidebar.svelte'
@@ -63,7 +64,7 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing || releases.asking || making.asking || hunt.asking) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing || releases.asking || making.asking || making.guest?.asking || hunt.asking) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && !['open', 'new', 'clone', 'settings'].includes(command.id)) return
     e.preventDefault()
@@ -142,6 +143,7 @@
 {#if store.palette}<Palette />{/if}
 {#if store.fixing}{#key store.fixing}<FixDialog fix={store.fixing} />{/key}{/if}
 {#if agents.asks.length}{#key agents.asks[0].id}<AgentAsk ask={agents.asks[0]} more={agents.asks.length - 1} />{/key}{/if}
+{#if making.guest}<GuestBuild guest={making.guest} />{/if}
 <Toasts />
 {#if !isMac}<WindowControls />{/if}
 

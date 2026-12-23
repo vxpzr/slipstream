@@ -47,7 +47,7 @@ func newBuildRig(t *testing.T, commands ...string) *buildRig {
 	t.Cleanup(srv.Close)
 	client := github.New(&heldSignIn{&github.Credentials{AccessToken: "made-up"}})
 	client.APIURL, client.UploadURL = srv.URL, srv.URL
-	b.s = &ReleaseService{repos: b.agentRig.s.repos, github: client, emit: func(name string, data any) {
+	b.s = &ReleaseService{repos: b.agentRig.s.repos, github: client, jobs: map[string]*buildJob{}, emit: func(name string, data any) {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		switch d := data.(type) {
@@ -112,13 +112,15 @@ func (b *buildRig) plan() *BuildPlan {
 	return plan
 }
 
-func (b *buildRig) build(key string) error { return b.s.Build(b.Context(), b.path, b.repo, 3, key) }
+func (b *buildRig) build(key string) error {
+	return b.s.Build(b.Context(), b.path, b.repo, 3, b.s.system(), key)
+}
 
 func (b *buildRig) wait(want string) BuildState {
 	b.Helper()
 	select {
 	case state := <-b.done:
-		<-b.s.job.done
+		<-b.s.jobs[b.s.system()].done
 		if state.State != want {
 			b.Fatalf("%+v", state)
 		}
@@ -204,7 +206,7 @@ func TestReleaseBuildFails(t *testing.T) {
 			t.Error(what, err)
 		}
 	}
-	b.s.StopBuild()
+	b.s.StopBuild(b.s.system())
 	b.wait("stopped")
 
 	// What is built already isn't built again only because it couldn't be sent.

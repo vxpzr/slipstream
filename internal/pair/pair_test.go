@@ -2,6 +2,7 @@ package pair
 
 import (
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"net"
 	"strings"
@@ -241,6 +242,42 @@ func TestInBetween(t *testing.T) {
 	}
 	if len(host.Peers()) != 0 || len(guest.Peers()) != 0 {
 		t.Error("they were paired")
+	}
+}
+
+func TestSend(t *testing.T) {
+	host, guest := paired(t)
+	heard, gone := make(chan string, 100), make(chan string, 4)
+	host.about.Heard = func(from Peer, what string, body json.RawMessage) {
+		heard <- from.Name + " " + what + " " + string(body)
+	}
+	host.about.Gone = func(id string) { gone <- id }
+	host.restart(t)
+	until(t, "online", online(host, guest))
+	to := guest.Peers()[0].ID
+	var all sync.WaitGroup
+	for range 20 { // at once, and none of them mixed up
+		all.Go(func() {
+			if err := guest.Send(to, "build", strings.Repeat("x", 200_000)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	all.Wait()
+	for range 20 {
+		if got := <-heard; got != `Desk build "`+strings.Repeat("x", 200_000)+`"` {
+			t.Fatal(got[:40])
+		}
+	}
+	if err := guest.Send(to, "build", strings.Repeat("x", maxMessage)); err == nil {
+		t.Error("sent something too long")
+	}
+	guest.Close()
+	if id := <-gone; id != guest.id {
+		t.Error(id)
+	}
+	if err := host.Send(guest.id, "x", 1); err != ErrGone {
+		t.Error(err)
 	}
 }
 

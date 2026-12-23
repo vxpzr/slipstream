@@ -22,9 +22,13 @@ type ReleaseService struct {
 	github *github.Client
 	emit   func(event string, data any)
 
-	mu      sync.Mutex
-	job     *buildJob // the last build, or the one that is going
-	pending []string  // lines the interface hasn't been given yet
+	others computers
+	window application.Window
+
+	mu    sync.Mutex
+	jobs  map[string]*buildJob // the last build for each system, or the one that is going
+	guest *guestBuild          // the last one for a paired computer
+	here  string               // the system to be, in tests
 }
 
 func (s *ReleaseService) List(ctx context.Context, repo git.Slug) (*github.ReleaseList, error) {

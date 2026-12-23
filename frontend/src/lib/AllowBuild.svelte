@@ -16,7 +16,7 @@
   <p>They can do anything you can do in a terminal, and so can the scripts they start. Only go on if you trust this repository. Slipstream asks again if the commands change.</p>
   <div class="acts">
     <button class="btn" disabled={making.busy} onclick={close}>Cancel</button>
-    <button class="btn primary" disabled={making.busy} onclick={() => making.start(release, plan, true)}>{making.busy ? 'Starting' : 'Allow and build'}</button>
+    <button class="btn primary" disabled={making.busy} onclick={() => making.start(release, plan, here?.system ?? '', true)}>{making.busy ? 'Starting' : 'Allow and build'}</button>
   </div>
 </Dialog>
 

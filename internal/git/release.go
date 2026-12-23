@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -90,12 +91,77 @@ func (r *Repo) PushedFile(ctx context.Context, commit string, slug Slug, name st
 	if _, err := r.pushedTo(ctx, commit, slug); err != nil {
 		return nil, err
 	}
+	return r.FileAt(ctx, commit, name)
+}
+
+// FileAt reads a file as it was in a commit. It is nil if there was no such file.
+func (r *Repo) FileAt(ctx context.Context, commit, name string) ([]byte, error) {
+	if err := checkHash(commit); err != nil {
+		return nil, err
+	}
 	found, err := r.read(ctx, "ls-tree", "--name-only", commit, "--", name)
 	if err != nil || strings.TrimSpace(found.out) == "" {
 		return nil, err
 	}
 	text, err := r.read(ctx, "cat-file", "blob", commit+":"+name)
 	return []byte(text.out), err
+}
+
+// GitHubURL is where repositories are fetched from. Tests change it.
+var GitHubURL = "https://github.com/"
+
+var (
+	ownerPart = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
+	namePart  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+)
+
+// FetchCommit gets a repository from GitHub into dir, which has to be empty, without
+// putting any files there yet. The commit must be on one of its branches: GitHub would
+// also give out ones that only a fork has.
+func FetchCommit(ctx context.Context, slug Slug, commit, dir string) (*Repo, error) {
+	if err := checkHash(commit); err != nil {
+		return nil, err
+	}
+	if !ownerPart.MatchString(slug.Owner) || !namePart.MatchString(slug.Name) || strings.Trim(slug.Name, ".") == "" {
+		return nil, errors.New("That isn't a repository on GitHub.")
+	}
+	for _, args := range [][]string{
+		{"init", "-q", "--template=", "."},
+		{"remote", "add", "origin", GitHubURL + slug.Owner + "/" + slug.Name},
+		{"fetch", "-q", "--no-tags", "origin", "+refs/heads/*:refs/remotes/origin/*", "+refs/tags/*:refs/tags/*"},
+	} {
+		if _, err := run(ctx, dir, slowTimeout, "", args...); err != nil {
+			if strings.Contains(err.Error(), "not found") {
+				err = errors.New(slug.Owner + "/" + slug.Name + " could not be found on GitHub. If it is private, sign in to GitHub on that computer.")
+			}
+			return nil, err
+		}
+	}
+	r, err := Open(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	res, err := r.read(ctx, "for-each-ref", "--count=1", "--contains="+commit, "--format=%(refname)", "refs/remotes/origin/")
+	if err != nil || strings.TrimSpace(res.out) == "" {
+		return nil, errors.New("That commit isn't on any branch of " + slug.Owner + "/" + slug.Name + ".")
+	}
+	return r, nil
+}
+
+// PutFiles puts a commit's files into a repository that has none.
+func (r *Repo) PutFiles(ctx context.Context, commit string) error {
+	return putFiles(ctx, r.Path, commit)
+}
+
+func putFiles(ctx context.Context, dir, commit string) error {
+	if _, err := run(ctx, dir, slowTimeout, "", "checkout", "-q", "--detach", commit); err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitmodules")); err == nil {
+		_, err = run(ctx, dir, slowTimeout, "", "submodule", "--quiet", "update", "--init", "--recursive")
+		return err
+	}
+	return nil
 }
 
 // FreshCopy puts a commit that is on one of slug's branches into a new repository in dir.
@@ -110,15 +176,10 @@ func (r *Repo) FreshCopy(ctx context.Context, commit string, slug Slug, dir stri
 		{"init", "-q", "--template=", "."},
 		{"fetch", "-q", "--no-tags", "--update-shallow", r.Path, "+" + refs + ":refs/remotes/origin/*", "+refs/tags/*:refs/tags/*"},
 		{"remote", "add", "origin", remote.address},
-		{"checkout", "-q", "--detach", commit},
 	} {
 		if _, err := run(ctx, dir, slowTimeout, "", args...); err != nil {
 			return err
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".gitmodules")); err == nil {
-		_, err = run(ctx, dir, slowTimeout, "", "submodule", "--quiet", "update", "--init", "--recursive")
-		return err
-	}
-	return nil
+	return putFiles(ctx, dir, commit)
 }

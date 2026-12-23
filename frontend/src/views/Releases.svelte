@@ -36,7 +36,7 @@
   })
 
   const size = (n: number) => (n < 1024 ? `${n} bytes` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`)
-  const going = (r: Release) => making.of(r)?.state === 'running'
+  const going = (r: Release) => making.going(r)
   const isCommit = (c: string) => /^[0-9a-f]{40}$/.test(c)
 
   async function write() {

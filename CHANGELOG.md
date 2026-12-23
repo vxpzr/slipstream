@@ -9,6 +9,7 @@ What changed in each version of Slipstream, newest first.
 - A Releases page: write a release, add files to it and publish it, without leaving Slipstream.
 - A new release suggests the next version, and takes its notes from your changelog or your commits.
 - Build a release on your own computer: a fresh copy, live output, and the files go straight to the draft.
+- Pair your PC and your Mac in **Settings** > **Computers**, and build a release on one from the other.
 
 ## 0.1.2 - 2026-12-23
 

@@ -7,33 +7,43 @@ import { releases } from './releases.svelte'
 import { store } from './store.svelte'
 
 export type { BuildPlan }
-type Step = { name: string; command: boolean; state: string; started: number; finished: number }
-type State = { release: number; tag: string; system: string; state: string; error: string; steps: Step[]; percent: number; ready: boolean }
+type Step = { name: string; command: boolean; percent: number; state: string; started: number; finished: number }
+export type Job = { release: number; tag: string; system: string; computer: string; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean }
+/** A build that this computer does for a paired one. */
+export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[] }
 
 const KEPT = 2000 // lines of each step
 export const systemName = (system: string) => ({ windows: 'Windows', mac: 'Mac', linux: 'Linux' })[system] ?? system
 
-/** Building the files of a release on this computer. */
+/** Building the files of a release, on this computer or on a paired one. */
 class Making {
-  state = $state.raw<State | null>(null)
-  logs = $state.raw<Record<number, string[]>>({})
+  /** The last build for each system. */
+  jobs = $state.raw<Record<string, Job>>({})
+  logs = $state.raw<Record<string, string[]>>({})
   /** Steps the user opened or closed. The rest follow what is happening. */
-  open = $state.raw<Record<number, boolean>>({})
+  open = $state.raw<Record<string, boolean>>({})
   plan = $state.raw<{ id: string; plan: BuildPlan } | null>(null)
   asking = $state.raw<{ release: Release; plan: BuildPlan } | null>(null)
+  guest = $state.raw<Guest | null>(null)
   busy = $state(false)
   #planId = 0
 
   constructor() {
-    Events.On('release-build', (e: { data: State }) => this.#changed(e.data))
-    Events.On('release-output', (e: { data: { release: number; step: number; lines: string[] } }) => {
-      const { step, lines } = e.data
-      this.logs = { ...this.logs, [step]: [...(this.logs[step] ?? []), ...lines].slice(-KEPT) }
+    Events.On('release-build', (e: { data: Job }) => this.#changed(e.data))
+    Events.On('release-output', (e: { data: { system: string; step: number; lines: string[] } }) => {
+      const { system, step, lines } = e.data
+      const key = `${system}|${step}`
+      this.logs = { ...this.logs, [key]: [...(this.logs[key] ?? []), ...lines].slice(-KEPT) }
+    })
+    Events.On('guest-build', (e: { data: Guest }) => {
+      const g = e.data
+      this.guest = g.state === 'running' ? g : null
+      if (g.state === 'passed') store.toast(`Built ${g.repo} ${g.tag} for ${g.computer}`)
     })
   }
 
-  #changed(now: State) {
-    this.state = now
+  #changed(now: Job) {
+    this.jobs = { ...this.jobs, [now.system]: now }
     if (now.state === 'running') return
     void releases.refresh()
     if (now.state === 'stopped') return
@@ -43,17 +53,30 @@ class Making {
       store.view === 'releases' ? undefined : { label: 'Show', run: () => { releases.picked = now.release; store.view = 'releases' } }, !ok)
   }
 
-  of(r: Release) {
-    return this.state?.release === r.id ? this.state : null
+  of(r: Release, system: string) {
+    const job = this.jobs[system]
+    return job?.release === r.id ? job : null
   }
 
-  isOpen(step: number) {
-    const state = this.state?.steps[step]?.state
-    return this.open[step] ?? (state === 'running' || state === 'failed')
+  going(r: Release) {
+    return Object.values(this.jobs).some((j) => j.release === r.id && j.state === 'running')
   }
 
-  toggle(step: number) {
-    this.open = { ...this.open, [step]: !this.isOpen(step) }
+  isOpen(job: Job, step: number) {
+    const state = job.steps[step]?.state
+    return this.open[`${job.system}|${step}`] ?? (state === 'running' || state === 'failed')
+  }
+
+  toggle(job: Job, step: number) {
+    this.open = { ...this.open, [`${job.system}|${step}`]: !this.isOpen(job, step) }
+  }
+
+  /** Leaves out what belongs to a system's last build, except for its first `keep` steps. */
+  #without<T>(all: Record<string, T>, system: string, keep = 0) {
+    return Object.fromEntries(Object.entries(all).filter(([key]) => {
+      const [of, step] = key.split('|')
+      return of !== system || Number(step) < keep
+    }))
   }
 
   idOf = (r: Release) => `${releases.key}|${r.id}|${r.commit}`
@@ -84,35 +107,47 @@ class Making {
     }
   }
 
-  /** Builds a draft, after asking if these commands haven't been allowed before. */
-  async start(r: Release, plan: BuildPlan, sure = false) {
+  /** Builds a draft for a system. For this computer's own, it asks first if these commands
+   *  haven't been allowed before. A paired computer asks there. */
+  async start(r: Release, plan: BuildPlan, system: string, sure = false) {
     const repo = store.repo?.path
     const { slug } = builds
     if (!repo || !slug) return
-    if (!plan.allowed && !sure) {
+    const here = plan.systems?.find((s) => s.system === system)?.here
+    if (here && !plan.allowed && !sure) {
       this.asking = { release: r, plan }
       return
     }
     await this.#run(async () => {
-      const again = this.of(r)?.ready
+      const last = this.of(r, system)
       const before = this.logs
-      const last = (this.state?.steps.length ?? 1) - 1
-      this.open = {}
-      this.logs = again ? { ...before, [last]: [] } : {}
+      this.open = this.#without(this.open, system)
+      this.logs = this.#without(before, system, last?.ready ? last.steps.length - 1 : 0)
       try {
-        await api.Build(repo, slug, r.id, plan.key)
+        await api.Build(repo, slug, r.id, system, here ? plan.key : '')
       } catch (e) {
         this.logs = before
         void this.look(r)
         throw e
       }
-      if (this.plan?.plan === plan) this.plan = { id: this.plan.id, plan: { ...plan, allowed: true } }
+      if (here && this.plan?.plan === plan) this.plan = { id: this.plan.id, plan: { ...plan, allowed: true } }
     })
     this.asking = null
   }
 
-  stop() {
-    void api.StopBuild()
+  stop(system: string) {
+    void api.StopBuild(system)
+  }
+
+  answer(yes: boolean) {
+    const { guest } = this
+    if (!guest) return
+    this.guest = { ...guest, asking: false }
+    void api.AnswerGuest(guest.id, yes)
+  }
+
+  stopGuest() {
+    if (this.guest) void api.StopGuest(this.guest.id)
   }
 
   /** Writes a first release file, and opens it if there is an editor. */
