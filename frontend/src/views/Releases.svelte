@@ -3,12 +3,14 @@
   import { untrack } from 'svelte'
   import { slide } from 'svelte/transition'
   import Icon from '../lib/Icon.svelte'
+  import MakeRelease from '../lib/MakeRelease.svelte'
   import MotionList from '../lib/MotionList.svelte'
   import Progress from '../lib/Progress.svelte'
   import Prose from '../lib/Prose.svelte'
   import Swap from '../lib/Swap.svelte'
   import { builds } from '../lib/builds.svelte'
   import { keys } from '../lib/keys.svelte'
+  import { making } from '../lib/making.svelte'
   import { MOVE, ms } from '../lib/motion'
   import { releases, type Release } from '../lib/releases.svelte'
   import { store } from '../lib/store.svelte'
@@ -34,6 +36,7 @@
   })
 
   const size = (n: number) => (n < 1024 ? `${n} bytes` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`)
+  const going = (r: Release) => making.of(r)?.state === 'running'
   const isCommit = (c: string) => /^[0-9a-f]{40}$/.test(c)
 
   async function write() {
@@ -118,16 +121,18 @@
             <h1>{r.title}{@render tags(r)}</h1>
             <div class="muted">{r.title === r.tag ? '' : `${r.tag}. `}{r.draft ? `Draft by ${r.author.login || 'someone'}, started ${ago(r.created)}` : `Published by ${r.author.login || 'someone'} ${ago(r.published)}`}{#if r.draft && r.commit}, for <span class="hash">{isCommit(r.commit) ? r.commit.slice(0, 7) : r.commit}</span>{/if}.</div>
             <div class="acts top">
-              {#if releases.canWrite && r.draft}<button class="btn primary" disabled={!!releases.busy} onclick={() => (releases.asking = r)}>Publish…</button>{/if}
-              {#if releases.canWrite}<button class="btn" disabled={!!releases.busy} onclick={() => edit(r)}><Icon name="edit" />Edit</button>{/if}
+              {#if releases.canWrite && r.draft}<button class="btn primary" disabled={!!releases.busy || going(r)} title={going(r) ? 'Wait until the build is done' : undefined} onclick={() => (releases.asking = r)}>Publish…</button>{/if}
+              {#if releases.canWrite}<button class="btn" disabled={!!releases.busy || (r.draft && going(r))} onclick={() => edit(r)}><Icon name="edit" />Edit</button>{/if}
               <button class="btn" onclick={() => store.browse(r.url)}><Icon name="external" />Open on GitHub</button>
               {#if r.draft && isCommit(r.commit)}<button class="btn" onclick={() => store.showCommit(r.commit)}><Icon name="history" />Show commit</button>{/if}
               {#if releases.canWrite && r.draft}
                 {#if sure === r.id}<button class="btn danger" disabled={!!releases.busy} onclick={() => releases.deleteDraft(r)}>{releases.busy === 'delete' ? 'Deleting' : 'Delete it for good'}</button>
-                {:else}<button class="btn" disabled={!!releases.busy} onclick={() => (sure = r.id)}>Delete draft</button>{/if}
+                {:else}<button class="btn" disabled={!!releases.busy || going(r)} onclick={() => (sure = r.id)}>Delete draft</button>{/if}
               {/if}
             </div>
             {#if releases.error}<p class="bad">{releases.error}</p>{/if}
+
+            {#if releases.canWrite && r.draft}<h2>Build</h2><MakeRelease release={r} />{/if}
 
             <h2>Files</h2>
             {#each r.files ?? [] as f (f.id)}

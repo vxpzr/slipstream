@@ -26,7 +26,7 @@ const signInHelper = `!f() { if [ "$1" = get ]; then echo username=x-access-toke
 // signIn is what to add to Git's environment, so that it can use the sign-in too. The token
 // goes there and not on the command line, which other users of the computer can see.
 func signIn(ctx context.Context, command string) []string {
-	if !lendSignIn || GitHubToken == nil || !slices.Contains([]string{"clone", "fetch", "pull", "push"}, command) {
+	if !lendSignIn || GitHubToken == nil || !slices.Contains([]string{"clone", "fetch", "pull", "push", "submodule"}, command) {
 		return settings(onlyKnown)
 	}
 	token := GitHubToken(ctx)

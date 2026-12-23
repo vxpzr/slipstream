@@ -3,6 +3,8 @@ package git
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -59,4 +61,64 @@ func (r *Repo) SubjectsSince(ctx context.Context, tag, commit string) ([]string,
 		return nil, err
 	}
 	return strings.FieldsFunc(res.out, func(c rune) bool { return c == '\n' }), nil
+}
+
+// pushedTo finds the remote for a repository on GitHub, if one of its branches has a commit.
+func (r *Repo) pushedTo(ctx context.Context, commit string, slug Slug) (*githubRemote, error) {
+	if err := checkHash(commit); err != nil {
+		return nil, err
+	}
+	remotes, err := r.githubRemotes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, remote := range remotes {
+		if !remote.slug.Same(slug) {
+			continue
+		}
+		res, err := r.read(ctx, "for-each-ref", "--count=1", "--contains="+commit, "--format=%(refname)", "refs/remotes/"+remote.name+"/")
+		if err == nil && strings.TrimSpace(res.out) != "" {
+			return &remote, nil
+		}
+	}
+	return nil, errors.New("This computer doesn't have that commit on any branch from " + slug.Owner + "/" + slug.Name + ". Fetch, then try again.")
+}
+
+// PushedFile reads a file from a commit that is on one of slug's branches. It is nil if
+// the commit has no such file.
+func (r *Repo) PushedFile(ctx context.Context, commit string, slug Slug, name string) ([]byte, error) {
+	if _, err := r.pushedTo(ctx, commit, slug); err != nil {
+		return nil, err
+	}
+	found, err := r.read(ctx, "ls-tree", "--name-only", commit, "--", name)
+	if err != nil || strings.TrimSpace(found.out) == "" {
+		return nil, err
+	}
+	text, err := r.read(ctx, "cat-file", "blob", commit+":"+name)
+	return []byte(text.out), err
+}
+
+// FreshCopy puts a commit that is on one of slug's branches into a new repository in dir.
+// It has nothing from the user's own folder: no changes, ignored files or hooks.
+func (r *Repo) FreshCopy(ctx context.Context, commit string, slug Slug, dir string) error {
+	remote, err := r.pushedTo(ctx, commit, slug)
+	if err != nil {
+		return err
+	}
+	refs := "refs/remotes/" + remote.name + "/*"
+	for _, args := range [][]string{
+		{"init", "-q", "--template=", "."},
+		{"fetch", "-q", "--no-tags", "--update-shallow", r.Path, "+" + refs + ":refs/remotes/origin/*", "+refs/tags/*:refs/tags/*"},
+		{"remote", "add", "origin", remote.address},
+		{"checkout", "-q", "--detach", commit},
+	} {
+		if _, err := run(ctx, dir, slowTimeout, "", args...); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitmodules")); err == nil {
+		_, err = run(ctx, dir, slowTimeout, "", "submodule", "--quiet", "update", "--init", "--recursive")
+		return err
+	}
+	return nil
 }

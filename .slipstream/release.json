@@ -1,0 +1,20 @@
+{
+  "windows": {
+    "build": [
+      "node build/check-version.mjs",
+      "set \"PATH=%PATH%;C:\\Program Files (x86)\\NSIS\" && wails3 package",
+      "(type LICENSE & echo. & echo. & type bin\\THIRD-PARTY-NOTICES.txt) > bin\\Slipstream-Licences.txt"
+    ],
+    "test": ["go vet . ./internal/...", "go test . ./internal/...", "npm --prefix frontend run check"],
+    "files": {
+      "bin/slipstream-amd64-installer.exe": "Slipstream-Setup.exe",
+      "bin/slipstream.exe": "Slipstream-Standalone.exe",
+      "bin/Slipstream-Licences.txt": "Slipstream-Licences.txt"
+    }
+  },
+  "mac": {
+    "build": ["node build/check-version.mjs", "wails3 task darwin:package:dmg"],
+    "test": ["go vet . ./internal/...", "go test . ./internal/..."],
+    "files": { "bin/Slipstream.dmg": "Slipstream-Mac-Apple-Silicon.dmg" }
+  }
+}

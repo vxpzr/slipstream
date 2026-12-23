@@ -46,12 +46,14 @@ func Run(files Files) {
 		initial = os.Args[1]
 	}
 	go clearOldCopies()
+	go clearOldBuilds()
 	settings := NewSettingsService()
 	repos := NewRepoService(initial, func() bool { return settings.Get().ReopenLast })
 	accounts := NewAccountService()
 	git.GitHubToken = accounts.github.Token
 	pulls := &PullService{repos: repos, github: accounts.github}
 	releases := &ReleaseService{repos: repos, github: accounts.github}
+	releases.emit = func(name string, data any) { releases.app.Event.Emit(name, data) }
 	about := &AboutService{}
 	updates := &UpdateService{resumed: resumed}
 	fixes := &FixService{accounts: accounts}

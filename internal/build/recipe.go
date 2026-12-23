@@ -1,0 +1,176 @@
+// Package build runs a project's own commands to make the files of a release.
+package build
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+)
+
+// File is where a project says how it is built.
+const File = ".slipstream/release.json"
+
+// Recipe is how a project is built for one system.
+type Recipe struct {
+	Build []string `json:"build"`
+	Test  []string `json:"test"`
+	// Files maps what the commands make to the names people download. A path may have
+	// one * in place of a part that changes, and both may have {version}.
+	Files map[string]string `json:"files"`
+}
+
+// Systems are the names that a release file knows.
+var Systems = []string{"windows", "mac", "linux"}
+
+// Here is the system this computer runs.
+func Here() string {
+	if runtime.GOOS == "darwin" {
+		return "mac"
+	}
+	return runtime.GOOS
+}
+
+var downloadName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.+-]*$`)
+
+// Parse reads a release file, and says in words what is wrong with it.
+func Parse(data []byte) (map[string]Recipe, error) {
+	found := map[string]Recipe{}
+	d := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&found); err != nil {
+		return nil, fmt.Errorf("%s can't be read: %s.", File, strings.TrimPrefix(err.Error(), "json: "))
+	}
+	if d.Decode(new(any)) != io.EOF {
+		return nil, fmt.Errorf("%s has something after its end.", File)
+	}
+	if len(found) == 0 {
+		return nil, fmt.Errorf("%s doesn't name any system.", File)
+	}
+	for system, r := range found {
+		wrong := func(what string) error { return fmt.Errorf("%s: %s %s.", File, system, what) }
+		if !slices.Contains(Systems, system) {
+			return nil, wrong("isn't a system it can have. Use windows, mac or linux")
+		}
+		if len(r.Build) == 0 {
+			return nil, wrong("needs at least one command under build")
+		}
+		for _, command := range r.Commands() {
+			if strings.TrimSpace(command) == "" || strings.ContainsAny(command, "\r\n\x00") {
+				return nil, wrong("has a command that is empty or longer than one line")
+			}
+		}
+		if len(r.Files) == 0 {
+			return nil, wrong("doesn't say which files to add to the release")
+		}
+		names := map[string]bool{}
+		for path, name := range r.Files {
+			if !filepath.IsLocal(filepath.FromSlash(path)) || strings.Count(path, "*") > 1 || strings.ContainsAny(path, "?[") {
+				return nil, wrong("has a path that can't be used: " + path)
+			}
+			plain := strings.ReplaceAll(name, "{version}", "1.0.0")
+			if !downloadName.MatchString(plain) {
+				return nil, wrong(fmt.Sprintf("can't call a file %q. Use letters, numbers, dots, dashes and underscores", name))
+			}
+			if names[strings.ToLower(plain)] {
+				return nil, wrong("has two files called " + name)
+			}
+			names[strings.ToLower(plain)] = true
+		}
+	}
+	return found, nil
+}
+
+// Commands are all the commands in the order they run.
+func (r Recipe) Commands() []string { return slices.Concat(r.Build, r.Test) }
+
+// Key is different whenever anything about the recipe is. It is what somebody allows.
+func (r Recipe) Key() string {
+	data, _ := json.Marshal(r)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// Names lists what the files will be called.
+func (r Recipe) Names(version string) []string {
+	names := []string{}
+	for _, name := range r.Files {
+		names = append(names, strings.ReplaceAll(name, "{version}", version))
+	}
+	slices.Sort(names)
+	return names
+}
+
+// Collect copies what the commands made from dir to a folder of its own, under the names
+// that people will download. It returns their paths.
+func (r Recipe) Collect(dir, to, version string) ([]string, error) {
+	if err := os.MkdirAll(to, 0o700); err != nil {
+		return nil, err
+	}
+	var files []string
+	for path, name := range r.Files {
+		path = strings.ReplaceAll(path, "{version}", version)
+		found, err := find(dir, path)
+		if err != nil {
+			return nil, err
+		}
+		target := filepath.Join(to, strings.ReplaceAll(name, "{version}", version))
+		if err := copyFile(found, target); err != nil {
+			return nil, err
+		}
+		files = append(files, target)
+	}
+	slices.Sort(files)
+	return files, nil
+}
+
+// find finds the one file that a path is about.
+func find(dir, path string) (string, error) {
+	folder, pattern := filepath.Split(filepath.FromSlash(path))
+	if strings.Contains(folder, "*") {
+		return "", fmt.Errorf("%s: only the name of a file can have a *, not its folder.", path)
+	}
+	folder = filepath.Join(dir, folder)
+	var found []string
+	entries, _ := os.ReadDir(folder)
+	for _, e := range entries {
+		if ok, _ := filepath.Match(pattern, e.Name()); ok || e.Name() == pattern {
+			found = append(found, e.Name())
+		}
+	}
+	switch len(found) {
+	case 0:
+		return "", fmt.Errorf("The commands finished, but there is no %s.", path)
+	case 1:
+	default:
+		return "", fmt.Errorf("%s fits %d files: %s. It has to be one.", path, len(found), strings.Join(found, ", "))
+	}
+	file := filepath.Join(folder, found[0])
+	if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is a folder. A release can only have files.", path)
+	}
+	return file, nil
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	return errors.Join(err, out.Close())
+}

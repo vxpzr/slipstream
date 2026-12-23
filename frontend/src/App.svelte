@@ -14,6 +14,7 @@
   import NewRepo from './lib/NewRepo.svelte'
   import Palette from './lib/Palette.svelte'
   import Publish from './lib/Publish.svelte'
+  import AllowBuild from './lib/AllowBuild.svelte'
   import PublishRelease from './lib/PublishRelease.svelte'
   import Sidebar from './lib/Sidebar.svelte'
   import SignIn from './lib/SignIn.svelte'
@@ -29,6 +30,7 @@
   import { inbox } from './lib/inbox.svelte'
   import { keys } from './lib/keys.svelte'
   import { pulls, shared } from './lib/pulls.svelte'
+  import { making } from './lib/making.svelte'
   import { releases } from './lib/releases.svelte'
   import { store } from './lib/store.svelte'
   import { updates } from './lib/updates.svelte'
@@ -61,7 +63,7 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing || releases.asking || hunt.asking) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing || releases.asking || making.asking || hunt.asking) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && !['open', 'new', 'clone', 'settings'].includes(command.id)) return
     e.preventDefault()
@@ -134,6 +136,7 @@
 {#if store.cloning.open}<Clone />{/if}
 {#if store.creating}<NewRepo folder={store.creating.folder} />{/if}
 {#if store.publishing}<Publish />{/if}
+{#if making.asking}<AllowBuild {...making.asking} />{/if}
 {#if releases.asking}<PublishRelease release={releases.asking} />{/if}
 {#if hunt.asking}<HuntDialog good={hunt.asking.good} />{/if}
 {#if store.palette}<Palette />{/if}

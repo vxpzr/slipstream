@@ -140,6 +140,19 @@ func (c *Client) Releases(ctx context.Context, repo git.Slug) (*ReleaseList, err
 	return out, nil
 }
 
+// Draft gets a release as it is now, and refuses one that is published.
+func (c *Client) Draft(ctx context.Context, repo git.Slug, id int64) (*Release, error) {
+	now, err := c.release(ctx, repo, id)
+	if err != nil {
+		return nil, err
+	}
+	if !now.Draft {
+		return nil, errors.New("This is already published.")
+	}
+	out := now.release()
+	return &out, nil
+}
+
 func (c *Client) release(ctx context.Context, repo git.Slug, id int64) (*restRelease, error) {
 	var r restRelease
 	if err := c.Get(ctx, fmt.Sprintf("%s/releases/%d", repoPath(repo), id), &r); err != nil {

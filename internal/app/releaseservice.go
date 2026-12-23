@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -19,6 +20,11 @@ type ReleaseService struct {
 	app    *application.App
 	repos  *RepoService
 	github *github.Client
+	emit   func(event string, data any)
+
+	mu      sync.Mutex
+	job     *buildJob // the last build, or the one that is going
+	pending []string  // lines the interface hasn't been given yet
 }
 
 func (s *ReleaseService) List(ctx context.Context, repo git.Slug) (*github.ReleaseList, error) {
@@ -128,10 +134,16 @@ func (s *ReleaseService) Save(ctx context.Context, repo git.Slug, e github.Relea
 }
 
 func (s *ReleaseService) Publish(ctx context.Context, repo git.Slug, seen github.Release) error {
+	if s.building(seen.ID) {
+		return errors.New("Wait until the build is done, or stop it.")
+	}
 	return s.github.PublishRelease(ctx, repo, seen)
 }
 
 func (s *ReleaseService) DeleteDraft(ctx context.Context, repo git.Slug, id int64) error {
+	if s.building(id) {
+		return errors.New("Wait until the build is done, or stop it.")
+	}
 	return s.github.DeleteDraft(ctx, repo, id)
 }
 
@@ -157,10 +169,10 @@ func (s *ReleaseService) AddFiles(ctx context.Context, repo git.Slug, release in
 	}
 	for i, file := range files {
 		state := Sending{Release: release, Name: filepath.Base(file), Number: i + 1, Of: len(files)}
-		s.app.Event.Emit("release-file", state)
+		s.emit("release-file", state)
 		err := s.github.UploadFile(ctx, repo, release, file, func(percent int) {
 			state.Percent = percent
-			s.app.Event.Emit("release-file", state)
+			s.emit("release-file", state)
 		})
 		if errors.Is(err, context.Canceled) {
 			return i, nil
