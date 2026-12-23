@@ -24,12 +24,16 @@ type wire struct {
 	queue  chan func()
 	mu     sync.Mutex
 	cut    bool
+	gone   bool // unpaired
 	change func(what string, body []byte) []byte
 }
 
 func (w *wire) peers() []pair.Peer {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.gone {
+		return nil
+	}
 	p := w.other
 	p.Online = !w.cut
 	return []pair.Peer{p}
@@ -332,4 +336,46 @@ func (f *farRig) key() string {
 		f.Fatal(err)
 	}
 	return found["mac"].Key()
+}
+
+// The other computer picks its own names for builds. Using one twice must not turn a yes
+// for what the user saw into a yes for something else.
+func TestFarBuildSwap(t *testing.T) {
+	f := newFarRig(t, "echo x> out.txt")
+	want := wantBuild{ID: "same", Repo: f.repo, Commit: f.commit, Tag: "v1.2.0", System: "mac", Key: f.key()}
+	from := pair.Peer{ID: "the-pc", Name: "Desk"}
+	f.mac.welcome(from, want)
+	seen := f.guest(asks)
+	body, _ := json.Marshal(buildNews{ID: "same"})
+	f.mac.heard(from, "stop", body)
+	<-f.mac.guest.done
+	for len(f.guests) > 0 {
+		<-f.guests
+	}
+	f.mac.welcome(from, want)
+	f.guest(asks)
+	f.mac.AnswerGuest(seen.ID, true)
+	select {
+	case <-f.mac.guest.done:
+		t.Error("an old answer counted")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if len(allowedBuilds()) != 0 {
+		t.Error(allowedBuilds())
+	}
+}
+
+// Somebody can say yes at the moment that the other computer is unpaired.
+func TestFarBuildUnpaired(t *testing.T) {
+	f := newFarRig(t, "echo x> out.txt")
+	f.start()
+	g := f.guest(asks)
+	f.back.mu.Lock()
+	f.back.gone = true
+	f.back.mu.Unlock()
+	f.mac.AnswerGuest(g.ID, true)
+	<-f.mac.guest.done
+	if len(allowedBuilds()) != 0 {
+		t.Error("allowed for a computer that isn't paired:", allowedBuilds())
+	}
 }

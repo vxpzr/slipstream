@@ -87,10 +87,14 @@ type remoteBuild struct {
 	hasGot map[string]bool
 }
 
-func newRemoteBuild(peer string) *remoteBuild {
+func randomID() string {
 	raw := make([]byte, 16)
 	rand.Read(raw)
-	return &remoteBuild{id: hex.EncodeToString(raw), peer: peer, over: make(chan error, 1), hasGot: map[string]bool{}}
+	return hex.EncodeToString(raw)
+}
+
+func newRemoteBuild(peer string) *remoteBuild {
+	return &remoteBuild{id: randomID(), peer: peer, over: make(chan error, 1), hasGot: map[string]bool{}}
 }
 
 func (r *remoteBuild) finish(err error) { r.end.Do(func() { r.over <- err }) }
@@ -277,7 +281,8 @@ func (s *ReleaseService) gone(peer string) {
 // guestBuild is the other side: a build that this computer does for a paired one.
 type guestBuild struct {
 	*buildJob
-	id, peer, name string
+	id, peer, name string // id is what the other computer calls it
+	shown          string // and what the user answers to, which the other one can't choose
 	commands       []string
 	answer         chan bool
 }
@@ -298,6 +303,8 @@ func guestName(repo git.Slug, peer string) string { return allowedName(repo) + "
 
 // forgetAllowed takes back what a computer was allowed to have built here.
 func forgetAllowed(peer string) error {
+	allowing.Lock()
+	defer allowing.Unlock()
 	allowed := allowedBuilds()
 	before := len(allowed)
 	for name := range allowed {
@@ -325,7 +332,7 @@ func (s *ReleaseService) welcome(from pair.Peer, want wantBuild) {
 	job := &buildJob{repo: want.Repo, commit: want.Commit, tidy: true, done: make(chan struct{})}
 	job.Tag, job.System, job.State = want.Tag, want.System, "running"
 	job.Steps = []BuildStep{{Name: "Get the code from GitHub", State: "waiting"}, {Name: "Send the files back", State: "waiting"}}
-	g := &guestBuild{buildJob: job, id: want.ID, peer: from.ID, name: from.Name, answer: make(chan bool, 1)}
+	g := &guestBuild{buildJob: job, id: want.ID, shown: randomID(), peer: from.ID, name: from.Name, answer: make(chan bool, 1)}
 	job.state = func(state BuildState) {
 		_ = s.others.send(from.ID, "news", buildNews{ID: g.id, State: &state})
 		s.showGuest(g, state)
@@ -349,7 +356,7 @@ func (s *ReleaseService) welcome(from pair.Peer, want wantBuild) {
 }
 
 func (s *ReleaseService) showGuest(g *guestBuild, state BuildState) {
-	out := GuestState{g.id, g.name, g.repo.Owner + "/" + g.repo.Name, g.Tag, state.State, "", state.Asking, []string{}}
+	out := GuestState{g.shown, g.name, g.repo.Owner + "/" + g.repo.Name, g.Tag, state.State, "", state.Asking, []string{}}
 	for _, step := range state.Steps {
 		if step.State == "running" {
 			out.Step = step.Name
@@ -399,12 +406,10 @@ func (s *ReleaseService) prepare(ctx context.Context, g *guestBuild, key, code s
 		if !yes {
 			return errors.New("Somebody said no on the other computer.")
 		}
-		s.mu.Lock()
-		allowed := allowedBuilds()
-		allowed[name] = key
-		err := saveConfig(allowedFile, allowed)
-		s.mu.Unlock()
-		if err != nil {
+		stillPaired := func() bool {
+			return slices.ContainsFunc(s.others.peers(), func(p pair.Peer) bool { return p.ID == g.peer })
+		}
+		if err := allowBuild(name, key, stillPaired); err != nil {
 			return err
 		}
 	}
@@ -421,7 +426,7 @@ func (s *ReleaseService) prepare(ctx context.Context, g *guestBuild, key, code s
 func (s *ReleaseService) AnswerGuest(id string, yes bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.guest != nil && s.guest.id == id && s.guest.Asking {
+	if s.guest != nil && s.guest.shown == id && s.guest.Asking {
 		select {
 		case s.guest.answer <- yes:
 		default:
@@ -433,7 +438,7 @@ func (s *ReleaseService) AnswerGuest(id string, yes bool) {
 func (s *ReleaseService) StopGuest(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.guest != nil && s.guest.id == id {
+	if s.guest != nil && s.guest.shown == id {
 		s.guest.cancel()
 	}
 }

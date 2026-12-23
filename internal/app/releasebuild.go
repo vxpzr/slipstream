@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/vxpzr/slipstream/internal/build"
@@ -96,6 +97,21 @@ type buildJob struct {
 const allowedFile = "builds.json"
 
 var fullCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+var allowing sync.Mutex // held while the file is changed
+
+// allowBuild remembers that a recipe may run. still is asked last, so that this can't undo
+// that a computer was unpaired.
+func allowBuild(name, key string, still func() bool) error {
+	allowing.Lock()
+	defer allowing.Unlock()
+	if !still() {
+		return errors.New("That computer isn't paired any more.")
+	}
+	allowed := allowedBuilds()
+	allowed[name] = key
+	return saveConfig(allowedFile, allowed)
+}
 
 func allowedBuilds() map[string]string {
 	allowed := map[string]string{}
@@ -270,9 +286,7 @@ func (s *ReleaseService) Build(ctx context.Context, path string, repo git.Slug, 
 		if s.occupied() {
 			return errors.New("This computer is still building something else.")
 		}
-		allowed := allowedBuilds()
-		allowed[allowedName(repo)] = key
-		if err := saveConfig(allowedFile, allowed); err != nil {
+		if err := allowBuild(allowedName(repo), key, func() bool { return true }); err != nil {
 			return err
 		}
 		job.Steps = append(waitingSteps("Get a fresh copy of the code", recipe), BuildStep{Name: lastStep, State: "waiting"})

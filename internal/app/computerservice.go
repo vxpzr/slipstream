@@ -91,6 +91,11 @@ func (s *ComputerService) start() (*pair.Node, error) {
 		Name: strings.TrimSuffix(name, ".local"), System: build.Here(), Key: key, Local: pairHere != "",
 		Peers: savedComputers(), Save: func(peers []pair.Peer) error { return saveConfig(computersFile, peers) },
 		Changed: s.changed, Paired: func(p pair.Peer) { s.emit("computer-paired", p) }, Heard: s.heard, Gone: s.gone,
+		Forgotten: func(id string) {
+			if err := forgetAllowed(id); err != nil {
+				log.Printf("taking back what a computer was allowed: %v", err)
+			}
+		},
 	})
 	return s.node, err
 }

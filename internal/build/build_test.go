@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"os"
@@ -188,5 +189,19 @@ func TestRunStopsEverything(t *testing.T) {
 		if err == nil || errors.As(err, &late) && late.Timeout() {
 			t.Error("its child is still running")
 		}
+	}
+}
+
+// What somebody allows has to be what they see.
+func TestHiddenLetters(t *testing.T) {
+	for _, command := range []string{"echo \u202eevil", "make\u200b", "make \x1b[2K", "make \x7f", "make\u00a0all"} {
+		data, _ := json.Marshal(map[string]Recipe{"mac": {Build: []string{command}, Files: map[string]string{"a": "a"}}})
+		if _, err := Parse(data); err == nil {
+			t.Errorf("took %q", command)
+		}
+	}
+	data, _ := json.Marshal(map[string]Recipe{"mac": {Build: []string{"echo \"Größe 大\"\t&& make"}, Files: map[string]string{"a": "a"}}})
+	if _, err := Parse(data); err != nil {
+		t.Error(err)
 	}
 }

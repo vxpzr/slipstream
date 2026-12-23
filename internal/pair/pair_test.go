@@ -356,3 +356,28 @@ func TestNames(t *testing.T) {
 		}
 	}
 }
+
+// Whoever ends it, both have to hear, so that nothing stays allowed.
+func TestForgotten(t *testing.T) {
+	host, guest := paired(t)
+	forgotten := make(chan string, 4)
+	host.about.Forgotten = func(id string) { forgotten <- id }
+	host.restart(t)
+	until(t, "online", online(host, guest))
+	guest.restart(t) // going away isn't the same
+	until(t, "online", online(host, guest))
+	if len(forgotten) != 0 {
+		t.Fatal("forgot a computer that only closed")
+	}
+	if err := guest.Unpair(guest.Peers()[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case id := <-forgotten:
+		if id != guest.id {
+			t.Error(id)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("never heard")
+	}
+}

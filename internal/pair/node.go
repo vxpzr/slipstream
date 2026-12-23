@@ -56,10 +56,11 @@ type Config struct {
 	Paired       func(Peer) // somebody used the code
 	// Heard is given what a paired computer sends, one after the other. The next message
 	// waits until it returns.
-	Heard func(from Peer, what string, body json.RawMessage)
-	Gone  func(id string) // the connection to a paired computer ended
-	Local bool            // stay on this computer, for tests
-	Port  int
+	Heard     func(from Peer, what string, body json.RawMessage)
+	Gone      func(id string) // the connection to a paired computer ended
+	Forgotten func(id string) // the other computer ended the pairing
+	Local     bool            // stay on this computer, for tests
+	Port      int
 }
 
 // Node is this computer, as the others see it.
@@ -659,6 +660,7 @@ func (n *Node) talk(l *link, id string) bool {
 			}
 		}
 	})
+	forgotten := false
 	for {
 		m, err := l.receive(silentLimit)
 		if err != nil {
@@ -683,6 +685,7 @@ func (n *Node) talk(l *link, id string) bool {
 			if n.links[id] == l {
 				if stop, err := n.remove(id); err == nil {
 					defer stop()
+					forgotten = true
 				}
 			}
 			n.mu.Unlock()
@@ -695,6 +698,9 @@ func (n *Node) talk(l *link, id string) bool {
 		delete(n.links, id)
 	}
 	n.mu.Unlock()
+	if forgotten && n.about.Forgotten != nil {
+		n.about.Forgotten(id)
+	}
 	if n.about.Gone != nil {
 		n.about.Gone(id) // even if there is a new connection: what was going on is lost
 	}
