@@ -1100,7 +1100,7 @@ class Store {
   /** Carries on after a fix. */
   async fixed(fix: Fix) {
     this.fixing = null
-    this.toast(fix.identity ? 'Git knows who you are now. Try that again.' : 'That worked. Git is ready.')
+    this.toast(fix.id === 'sandbox' ? 'Windows Sandbox is ready.' : fix.identity ? 'Git knows who you are now. Try that again.' : 'That worked. Git is ready.')
     if (this.repo) return this.refresh()
     try {
       const repo = await api.InitialRepo()

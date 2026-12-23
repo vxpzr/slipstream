@@ -77,6 +77,13 @@ func fixFor(goos, message string, has func(string) bool) *Fix {
 			f.Run, f.Command, f.Note = false, "", "Download it from Git's website, install it, then try again."
 			f.Page = "Open the download page"
 		}
+	case windows && message == sandboxOff:
+		f.ID, f.Title = "sandbox", "Turn on Windows Sandbox"
+		f.Text = "It is a clean Windows in a window, which forgets everything when it closes. Slipstream tests releases in it, so you see what people get who have never had your app."
+		f.Note = "It is part of Windows, and needs about 1 GB of space. Windows asks for permission first, and may need a restart afterwards."
+		f.Command, f.Label = `Enable-WindowsOptionalFeature -Online -All -FeatureName "Containers-DisposableClientVM"`, "Turn it on"
+		f.Shell = "PowerShell as an administrator"
+		f.Link, f.Page = "https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/", "About Windows Sandbox"
 	case noIdentity.MatchString(message):
 		f.ID, f.Title, f.Identity = "identity", "Tell Git who you are", true
 		f.Text = "Git puts a name and an email address on every commit, and it doesn't have yours yet."
@@ -91,6 +98,30 @@ func fixFor(goos, message string, has func(string) bool) *Fix {
 		return nil
 	}
 	return f
+}
+
+const sandboxOff = "Windows Sandbox is off"
+
+// Sandbox is how to turn on Windows Sandbox.
+func (s *FixService) Sandbox() *Fix { return s.Find(sandboxOff) }
+
+// turnOnSandbox asks Windows for permission, and has it add the feature. Its answers are
+// numbers: 1223 is that the user said no, and 3010 that it needs a restart.
+const turnOnSandbox = `$i = New-Object Diagnostics.ProcessStartInfo "$env:windir\System32\dism.exe", '/online /enable-feature /featurename:Containers-DisposableClientVM /all /norestart /quiet'
+$i.Verb = 'runas'; $i.UseShellExecute = $true; $i.WindowStyle = 'Hidden'
+try { $p = [Diagnostics.Process]::Start($i) } catch { exit $_.Exception.InnerException.NativeErrorCode }
+$p.WaitForExit(); exit $p.ExitCode`
+
+func sandboxResult(code int) (string, error) {
+	switch code {
+	case 0:
+		return "done", nil
+	case 1223:
+		return "cancelled", nil
+	case 3010:
+		return "restart", nil
+	}
+	return "", fmt.Errorf("Windows couldn't turn it on (error %d). Try it in Settings, under Optional features, More Windows features.", code)
 }
 
 func hasProgram(name string) bool {
@@ -119,8 +150,8 @@ func (s *FixService) Check(ctx context.Context) *Fix {
 	return nil
 }
 
-// Run does a fix. It returns done, started if another window has taken over, or
-// cancelled if the user said no to the system.
+// Run does a fix. It returns done, started if another window has taken over, restart if
+// the computer has to do that first, or cancelled if the user said no to the system.
 func (s *FixService) Run(ctx context.Context, id, name, email string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
@@ -150,6 +181,15 @@ func (s *FixService) Run(ctx context.Context, id, name, email string) (string, e
 			return "", err
 		}
 		findTools()
+	case "windows sandbox":
+		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", turnOnSandbox)
+		git.HideWindow(cmd)
+		err := cmd.Run()
+		var exit *exec.ExitError
+		if err != nil && !errors.As(err, &exit) {
+			return "", err
+		}
+		return sandboxResult(cmd.ProcessState.ExitCode())
 	default:
 		if id != "identity" {
 			return "", errors.New("Slipstream can't run that here.")

@@ -1,5 +1,5 @@
 import { Events } from '@wailsio/runtime'
-import { ReleaseService as api, RepoService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+import { ReleaseService as api, FixService, RepoService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { BuildPlan } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { Release } from '../../bindings/github.com/vxpzr/slipstream/internal/github'
 import { builds } from './builds.svelte'
@@ -10,7 +10,7 @@ export type { BuildPlan }
 type Step = { name: string; command: boolean; percent: number; state: string; started: number; finished: number }
 export type Job = { release: number; tag: string; system: string; computer: string; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean }
 /** A build that this computer does for a paired one. */
-export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[] }
+export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[]; clean: string[] }
 
 const KEPT = 2000 // lines of each step
 export const systemName = (system: string) => ({ windows: 'Windows', mac: 'Mac', linux: 'Linux' })[system] ?? system
@@ -133,6 +133,11 @@ class Making {
       if (here && this.plan?.plan === plan) this.plan = { id: this.plan.id, plan: { ...plan, allowed: true } }
     })
     this.asking = null
+  }
+
+  /** Offers to turn on Windows Sandbox. */
+  async sandbox() {
+    store.fixing ??= await FixService.Sandbox()
   }
 
   stop(system: string) {

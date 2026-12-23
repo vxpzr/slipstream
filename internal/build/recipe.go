@@ -28,6 +28,10 @@ type Recipe struct {
 	// Files maps what the commands make to the names people download. A path may have
 	// one * in place of a part that changes, and both may have {version}.
 	Files map[string]string `json:"files"`
+	// CleanTest runs in Windows Sandbox, once the files are there. It has no internet
+	// unless CleanNetwork is set.
+	CleanTest    []string `json:"cleanTest,omitempty"`
+	CleanNetwork bool     `json:"cleanNetwork,omitempty"`
 }
 
 // Systems are the names that a release file knows.
@@ -65,7 +69,10 @@ func Parse(data []byte) (map[string]Recipe, error) {
 		if len(r.Build) == 0 {
 			return nil, wrong("needs at least one command under build")
 		}
-		for _, command := range r.Commands() {
+		if system != "windows" && (len(r.CleanTest) > 0 || r.CleanNetwork) {
+			return nil, wrong("can't have a cleanTest. Only windows can")
+		}
+		for _, command := range slices.Concat(r.Commands(), r.CleanTest) {
 			if strings.TrimSpace(command) == "" || strings.ContainsAny(command, "\r\n\x00") {
 				return nil, wrong("has a command that is empty or longer than one line")
 			}
@@ -95,7 +102,7 @@ func Parse(data []byte) (map[string]Recipe, error) {
 	return found, nil
 }
 
-// Commands are all the commands in the order they run.
+// Commands are all the commands that run on the computer itself, in order.
 func (r Recipe) Commands() []string { return slices.Concat(r.Build, r.Test) }
 
 // Key is different whenever anything about the recipe is. It is what somebody allows.

@@ -11,7 +11,7 @@
   import { store } from './store.svelte'
 
   let { fix }: { fix: Fix } = $props()
-  let step = $state<'ask' | 'running' | 'started'>('ask')
+  let step = $state<'ask' | 'running' | 'started' | 'restart'>('ask')
   let problem = $state('')
   let name = $state(untrack(() => fix.name))
   let email = $state('')
@@ -33,7 +33,7 @@
       const how = await api.Run(fix.id, name, email)
       if (!alive) return
       if (how === 'done') return void store.fixed(fix)
-      step = how === 'started' ? 'started' : 'ask'
+      step = how === 'started' || how === 'restart' ? how : 'ask'
     } catch (e) {
       if (!alive) return store.fail(e)
       problem = said(e)
@@ -66,12 +66,15 @@
     <div class="wait" transition:slide={{ duration: ms(MOVE) }}><Progress percent={0} waiting label="Running" /><span class="muted">Running. This can take a few minutes.</span></div>
   {:else if step === 'started'}
     <p transition:slide={{ duration: ms(MOVE) }}>Finish in the window that opened, then choose Try again.</p>
+  {:else if step === 'restart'}
+    <p transition:slide={{ duration: ms(MOVE) }}>It’s on. Restart your computer when it suits you, and it’s ready to use.</p>
   {/if}
   {#if problem}<p class="problem" role="alert" transition:slide={{ duration: ms(MOVE) }}>{problem}</p>{/if}
   <div class="acts">
     {#if fix.link}<button class="btn link" onclick={() => store.browse(fix.link)}>{fix.page}</button>{/if}
-    {#if !fix.identity}<button class={['btn', { primary: !fix.run || step === 'started' }]} disabled={step === 'running'} onclick={again}>Try again</button>{/if}
-    {#if fix.run && step !== 'started'}<button class="btn primary" disabled={!ready} onclick={run}>{fix.label}</button>{/if}
+    {#if step === 'restart'}<button class="btn primary" onclick={close}>Done</button>
+    {:else if !fix.identity && fix.id !== 'sandbox'}<button class={['btn', { primary: !fix.run || step === 'started' }]} disabled={step === 'running'} onclick={again}>Try again</button>{/if}
+    {#if fix.run && step !== 'started' && step !== 'restart'}<button class="btn primary" disabled={!ready} onclick={run}>{fix.label}</button>{/if}
   </div>
 </Dialog>
 

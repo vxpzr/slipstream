@@ -13,7 +13,12 @@
   <p>To build {release.tag}, this repository's release file runs:</p>
   <pre>{#each [...(here?.build ?? []), ...(here?.test ?? [])] as command, i (i)}<span>{command}
 </span>{/each}</pre>
-  <p>They can do anything you can do in a terminal, and so can the scripts they start. Only go on if you trust this repository. Slipstream asks again if the commands change.</p>
+  {#if here?.clean?.length}
+    <p>{here.sandbox === 'ready' ? 'Then it tests the files in Windows Sandbox, away from the rest of your computer:' : 'It also has a test for Windows Sandbox, which is skipped because that isn’t turned on:'}</p>
+    <pre>{#each here.clean as command, i (i)}<span>{command}
+</span>{/each}</pre>
+  {/if}
+  <p>{here?.clean?.length ? 'Everything outside Sandbox' : 'They'} can do anything you can do in a terminal, and so can the scripts they start. Only go on if you trust this repository. Slipstream asks again if the commands change.</p>
   <div class="acts">
     <button class="btn" disabled={making.busy} onclick={close}>Cancel</button>
     <button class="btn primary" disabled={making.busy} onclick={() => making.start(release, plan, here?.system ?? '', true)}>{making.busy ? 'Starting' : 'Allow and build'}</button>

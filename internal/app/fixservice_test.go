@@ -21,10 +21,20 @@ func TestFixFor(t *testing.T) {
 		{"darwin", "git-lfs filter-process: git-lfs: command not found", yes, "mac-lfs", true},
 		{"darwin", "git-lfs filter-process: git-lfs: command not found", no, "", false},
 		{"darwin", "fatal: not a git repository", yes, "", false},
+		{"windows", sandboxOff, yes, "sandbox", true},
+		{"darwin", sandboxOff, yes, "", false},
 	} {
 		f := fixFor(c.goos, c.message, c.has)
 		if (f == nil) != (c.want == "") || f != nil && (f.ID != c.want || f.Run != c.run || f.Run && f.Command == "" && !f.Identity) {
 			t.Errorf("%s, %.40q gave %+v", c.goos, c.message, f)
+		}
+	}
+}
+
+func TestSandboxResult(t *testing.T) {
+	for code, want := range map[int]string{0: "done", 1223: "cancelled", 3010: "restart", 87: ""} {
+		if got, err := sandboxResult(code); got != want || (err != nil) != (want == "") {
+			t.Error(code, got, err)
 		}
 	}
 }

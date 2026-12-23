@@ -38,21 +38,21 @@ func Suggest(dir string) []byte {
 	case strings.Contains(module, "github.com/wailsapp/wails/v3") && tasks != "":
 		app, test := name(wailsName, tasks), []string{"go test ./..."}
 		recipes = both(
-			Recipe{[]string{"wails3 package"}, test, map[string]string{"bin/" + app + "-amd64-installer.exe": app + "-Setup.exe"}},
-			Recipe{[]string{"wails3 task darwin:package:dmg"}, test, map[string]string{"bin/" + app + ".dmg": app + "-Mac.dmg"}})
+			Recipe{Build: []string{"wails3 package"}, Test: test, Files: map[string]string{"bin/" + app + "-amd64-installer.exe": app + "-Setup.exe"}},
+			Recipe{Build: []string{"wails3 task darwin:package:dmg"}, Test: test, Files: map[string]string{"bin/" + app + ".dmg": app + "-Mac.dmg"}})
 	case module != "" && hasMain(dir):
 		app, test := name(goModule, module), []string{"go test ./..."}
 		recipes = both(
-			Recipe{[]string{"go build -trimpath -o bin/" + app + ".exe ."}, test, map[string]string{"bin/" + app + ".exe": app + "-Windows.exe"}},
-			Recipe{[]string{"go build -trimpath -o bin/" + app + " ."}, test, map[string]string{"bin/" + app: app + "-Mac"}})
+			Recipe{Build: []string{"go build -trimpath -o bin/" + app + ".exe ."}, Test: test, Files: map[string]string{"bin/" + app + ".exe": app + "-Windows.exe"}},
+			Recipe{Build: []string{"go build -trimpath -o bin/" + app + " ."}, Test: test, Files: map[string]string{"bin/" + app: app + "-Mac"}})
 	case strings.Contains(cargo, "[package]"):
 		app, build, test := name(crateName, cargo), []string{"cargo build --release"}, []string{"cargo test"}
 		recipes = both(
-			Recipe{build, test, map[string]string{"target/release/" + app + ".exe": app + "-Windows.exe"}},
-			Recipe{build, test, map[string]string{"target/release/" + app: app + "-Mac"}})
+			Recipe{Build: build, Test: test, Files: map[string]string{"target/release/" + app + ".exe": app + "-Windows.exe"}},
+			Recipe{Build: build, Test: test, Files: map[string]string{"target/release/" + app: app + "-Mac"}})
 	case project != "":
 		wheel := func(python string) Recipe {
-			r := Recipe{[]string{python + " -m pip wheel --no-deps -w dist ."}, []string{}, map[string]string{"dist/*.whl": name(crateName, project) + "-{version}-py3-none-any.whl"}}
+			r := Recipe{Build: []string{python + " -m pip wheel --no-deps -w dist ."}, Test: []string{}, Files: map[string]string{"dist/*.whl": name(crateName, project) + "-{version}-py3-none-any.whl"}}
 			if strings.Contains(project, "pytest") {
 				r.Test = []string{python + " -m pytest"}
 			}
@@ -69,7 +69,7 @@ func Suggest(dir string) []byte {
 		if read("package-lock.json") != "" {
 			install = "npm ci"
 		}
-		r := Recipe{[]string{install}, []string{}, map[string]string{}}
+		r := Recipe{Build: []string{install}, Test: []string{}, Files: map[string]string{}}
 		if about.Scripts["build"] != "" {
 			r.Build = append(r.Build, "npm run build")
 		}

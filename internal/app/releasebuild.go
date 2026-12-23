@@ -36,6 +36,9 @@ type SystemPlan struct {
 	Build  []string `json:"build"`
 	Test   []string `json:"test"`
 	Files  []string `json:"files"`
+	Clean  []string `json:"clean"` // what runs in Windows Sandbox
+	// Sandbox is whether this computer can do that: ready, off or none.
+	Sandbox build.SandboxState `json:"sandbox"`
 	// Computer is a paired one that can build this, and Online whether it could do so now.
 	Computer string `json:"computer"`
 	Online   bool   `json:"online"`
@@ -166,7 +169,7 @@ func (s *ReleaseService) Plan(ctx context.Context, path string, repo git.Slug, c
 				continue
 			}
 			here := system == s.system()
-			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}")}
+			next := SystemPlan{System: system, Here: here, Build: recipe.Build, Test: append([]string{}, recipe.Test...), Files: recipe.Names("{version}"), Clean: append([]string{}, recipe.CleanTest...), Sandbox: build.Sandbox()}
 			if p := s.helper(system); p != nil && !here {
 				next.Computer, next.Online = p.Name, p.Online
 			}
@@ -307,12 +310,18 @@ func (s *ReleaseService) Build(ctx context.Context, path string, repo git.Slug, 
 	return nil
 }
 
-const lastStep = "Add the files to the draft"
+const (
+	cleanStep = "Test in a clean Windows"
+	lastStep  = "Add the files to the draft"
+)
 
 func waitingSteps(first string, recipe build.Recipe) []BuildStep {
 	steps := []BuildStep{{Name: first, State: "waiting"}}
 	for _, command := range recipe.Commands() {
 		steps = append(steps, BuildStep{Name: command, Command: true, State: "waiting"})
+	}
+	if len(recipe.CleanTest) > 0 {
+		steps = append(steps, BuildStep{Name: cleanStep, State: "waiting"})
 	}
 	return steps
 }
@@ -371,6 +380,24 @@ func (s *ReleaseService) tell(job *buildJob, change func()) {
 	job.state(state)
 }
 
+// removeBuild removes the folder of a build. Windows Sandbox can hold on to it until it has
+// closed, so it tries again for a while.
+func removeBuild(dir string) {
+	if os.RemoveAll(dir) == nil {
+		return
+	}
+	go func() {
+		var err error
+		for range 12 {
+			time.Sleep(5 * time.Second)
+			if err = os.RemoveAll(dir); err == nil {
+				return
+			}
+		}
+		log.Printf("cleaning up after a build: %v", err)
+	}()
+}
+
 func buildsFolder() string {
 	if os.Getenv("SLIPSTREAM_CONFIG_DIR") == "" {
 		if base, err := os.UserCacheDir(); err == nil {
@@ -415,9 +442,7 @@ func (s *ReleaseService) work(ctx context.Context, job *buildJob) {
 	defer build.KeepAwake()()
 	err := s.steps(ctx, job)
 	if (err == nil || job.tidy) && job.dir != "" {
-		if err := os.RemoveAll(job.dir); err != nil {
-			log.Printf("cleaning up after a build: %v", err)
-		}
+		removeBuild(job.dir)
 	}
 	s.tell(job, func() {
 		job.Asking = false
@@ -526,7 +551,23 @@ func (s *ReleaseService) make(ctx context.Context, job *buildJob) error {
 		return err
 	}
 	job.files = files
-	return nil
+	if len(job.recipe.CleanTest) == 0 {
+		return nil
+	}
+	step := 1 + len(job.recipe.Commands())
+	if build.Sandbox() != build.SandboxReady {
+		s.tell(job, func() { job.Steps[step].State = "skipped" })
+		job.output(BuildOutput{job.Release, job.System, step, []string{"Skipped, because Windows Sandbox isn't turned on."}})
+		return nil
+	}
+	return s.step(ctx, job, step, func(print func(string)) error {
+		dir := filepath.Join(job.dir, "clean")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			return err
+		}
+		return build.CleanTest{Dir: dir, Code: job.code(), Files: job.made(), Commands: job.recipe.CleanTest, Network: job.recipe.CleanNetwork,
+			Env: map[string]string{"SLIPSTREAM_VERSION": job.version(), "SLIPSTREAM_TAG": job.Tag, "SLIPSTREAM_COMMIT": job.commit}}.Run(ctx, print)
+	})
 }
 
 // send adds the files to the draft, in place of older ones with the same names.

@@ -205,3 +205,25 @@ func TestHiddenLetters(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestCleanRecipe(t *testing.T) {
+	plain := Recipe{Build: []string{"a"}, Files: map[string]string{"a": "a"}}
+	clean := plain
+	clean.CleanTest = []string{"b"}
+	online := clean
+	online.CleanNetwork = true
+	if plain.Key() == clean.Key() || clean.Key() == online.Key() {
+		t.Error("somebody could allow one and get another")
+	}
+	for system, ok := range map[string]bool{"windows": true, "mac": false} {
+		data, _ := json.Marshal(map[string]Recipe{system: online})
+		if _, err := Parse(data); (err == nil) != ok {
+			t.Error(system, err)
+		}
+	}
+	clean.CleanTest = []string{"one\ntwo"}
+	data, _ := json.Marshal(map[string]Recipe{"windows": clean})
+	if _, err := Parse(data); err == nil {
+		t.Error("took two lines")
+	}
+}

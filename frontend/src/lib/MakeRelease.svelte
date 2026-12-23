@@ -88,6 +88,12 @@
         <button class="btn" disabled={making.busy} onclick={() => making.start(r, known!, s.system)}>{job?.ready ? 'Send again' : job?.state === 'passed' ? 'Build again' : job ? 'Try again' : s.here ? 'Build here' : 'Build there'}</button>
       {/if}
     </div>
+    {#if s.here && s.clean?.length && s.sandbox !== 'ready'}
+      <div class="line sand">
+        <span class="grow muted">{s.sandbox === 'off' ? 'The test in a clean Windows is skipped, because Windows Sandbox is off.' : 'The test in a clean Windows is skipped, because this edition of Windows doesn’t have Sandbox.'}</span>
+        {#if s.sandbox === 'off'}<button class="btn" disabled={running} onclick={() => making.sandbox()}>Turn it on…</button>{/if}
+      </div>
+    {/if}
     {#if job}
       <div class="steps" transition:slide={{ duration: ms(MOVE) }}>
         {#if job.asking && running}<p class="ask" role="status" transition:slide={{ duration: ms(MOVE) }}>{job.computer} is asking whether it may build this. Say yes there.</p>{/if}
@@ -120,6 +126,7 @@
   .top { min-height: 56px; }
   .top .muted { font-size: 12px; }
   strong { font-weight: 600; }
+  .sand { min-height: 48px; border-top: 1px solid var(--line); font-size: 12px; }
   .steps { padding: 4px 0; border-top: 1px solid var(--line); }
   .step { height: 32px; transition: background var(--quick); }
   .step:hover:not(:disabled) { background: color-mix(in srgb, var(--text), transparent 95%); }

@@ -13,7 +13,12 @@
     <p>{g.computer} wants this computer to build <b>{g.repo}</b> {g.tag}. Its release file runs:</p>
     <pre>{#each g.commands as command, i (i)}<span>{command}
 </span>{/each}</pre>
-    <p>They can do anything you can do in a terminal, and so can the scripts they start. Only allow this if you started it. After this, {g.computer} can build this repository here without asking, until the commands change.</p>
+    {#if g.clean?.length}
+      <p>Then, in Windows Sandbox if it is turned on here:</p>
+      <pre>{#each g.clean as command, i (i)}<span>{command}
+</span>{/each}</pre>
+    {/if}
+    <p>{g.clean?.length ? 'Everything outside Sandbox' : 'They'} can do anything you can do in a terminal, and so can the scripts they start. Only allow this if you started it. After this, {g.computer} can build this repository here without asking, until the commands change.</p>
     <div class="acts">
       <button class="btn" onclick={() => making.answer(false)}>Don't allow</button>
       <button class="btn primary" onclick={() => making.answer(true)}>Allow and build</button>
