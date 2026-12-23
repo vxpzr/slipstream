@@ -2,7 +2,7 @@
 
 What changed in each version of Slipstream, newest first.
 
-## 0.1.3 (not released yet)
+## 0.1.3 - 2026-12-23
 
 ### Added
 
