@@ -9,7 +9,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import { appear } from './motion'
   import { store } from './store.svelte'
   import Swap from './Swap.svelte'

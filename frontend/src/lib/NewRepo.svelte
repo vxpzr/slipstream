@@ -1,7 +1,7 @@
 <!-- Makes a repository, either new or out of a folder that is already there. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Dialog from './Dialog.svelte'
   import { store } from './store.svelte'
 

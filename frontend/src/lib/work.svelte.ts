@@ -1,5 +1,5 @@
 import { Clipboard } from '@wailsio/runtime'
-import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { BranchInfo } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 import { hunt } from './hunt.svelte'
 import { folderName, type MenuItem } from './menu'

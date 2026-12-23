@@ -1,103 +1,22 @@
+// Slipstream is a Git and GitHub client. Its code is in internal/app.
 package main
 
 import (
 	"embed"
-	"log"
-	"os"
-	"runtime"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
-
-	"github.com/vxpzr/slipstream/internal/git"
+	"github.com/vxpzr/slipstream/internal/app"
 )
 
-//go:embed all:frontend/dist
-var assets embed.FS
+// Go can only build in files that are beside or below the code that asks for them.
+var (
+	//go:embed all:frontend/dist
+	assets embed.FS
+	//go:embed CHANGELOG.md
+	changelog string
+	//go:embed build/windows/info.json
+	version []byte
+)
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "--setup" {
-		runSetup(os.Args[2:])
-		return
-	}
-	if len(os.Args) > 1 && os.Args[1] == "--mcp" {
-		runConnector()
-		return
-	}
-	findTools()
-	initial := ""
-	var resumed *Handoff
-	if len(os.Args) > 2 && os.Args[1] == "--restarted" {
-		resumed = takeHandoff(os.Args[2])
-		initial = resumed.Repo
-	} else if len(os.Args) > 1 {
-		initial = os.Args[1]
-	}
-	go clearOldCopies()
-	settings := NewSettingsService()
-	repos := NewRepoService(initial, func() bool { return settings.Get().ReopenLast })
-	accounts := NewAccountService()
-	git.GitHubToken = accounts.github.Token
-	pulls := &PullService{repos: repos, github: accounts.github}
-	about := &AboutService{}
-	updates := &UpdateService{resumed: resumed}
-	fixes := &FixService{accounts: accounts}
-	agents := NewAgentService(repos, pulls, settings)
-
-	app := application.New(application.Options{
-		Name:        "Slipstream",
-		Description: "A fast, modern Git and GitHub client",
-		Services: []application.Service{
-			application.NewService(repos),
-			application.NewService(accounts),
-			application.NewService(pulls),
-			application.NewService(settings),
-			application.NewService(about),
-			application.NewService(updates),
-			application.NewService(fixes),
-			application.NewService(agents),
-		},
-		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
-		},
-		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
-		},
-	})
-	repos.app, accounts.app, pulls.app, about.app, updates.app, agents.app = app, app, app, app, app, app
-
-	setMenu(app)
-
-	// Match the page behind it, so the window does not flash as it opens.
-	background := application.NewRGB(255, 255, 255)
-	if theme := settings.Get().Theme; theme == "dark" || (theme != "light" && app.Env.IsDarkMode()) {
-		background = application.NewRGB(27, 27, 27)
-	}
-
-	// The app draws its own top row in place of a title bar. macOS keeps its
-	// traffic lights, so there the title bar is made invisible instead.
-	options := application.WebviewWindowOptions{
-		Title:            "Slipstream",
-		Width:            1280,
-		Height:           800,
-		MinWidth:         900,
-		MinHeight:        560,
-		BackgroundColour: background,
-		URL:              "/",
-		Frameless:        runtime.GOOS != "darwin",
-		Mac: application.MacWindow{
-			TitleBar: application.MacTitleBarHiddenInset,
-		},
-	}
-	if resumed != nil && resumed.Maximised {
-		options.StartState = application.WindowStateMaximised
-	} else if resumed != nil && resumed.Width > 0 {
-		options.InitialPosition = application.WindowXY
-		options.X, options.Y, options.Width, options.Height = resumed.X, resumed.Y, resumed.Width, resumed.Height
-	}
-	updates.window = app.Window.NewWithOptions(options)
-	agents.window = updates.window
-
-	if err := app.Run(); err != nil {
-		log.Fatal(err)
-	}
+	app.Run(app.Files{Assets: assets, Changelog: changelog, Version: version})
 }

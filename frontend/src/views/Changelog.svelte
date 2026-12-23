@@ -1,8 +1,8 @@
 <!-- What changed in each version. It opens by itself after every update. -->
 <script lang="ts">
   import { onDestroy } from 'svelte'
-  import { AboutService } from '../../bindings/github.com/vxpzr/slipstream'
-  import type { Changes } from '../../bindings/github.com/vxpzr/slipstream'
+  import { AboutService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+  import type { Changes } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import { appear } from '../lib/motion'
   import { store } from '../lib/store.svelte'
   import { updates } from '../lib/updates.svelte'

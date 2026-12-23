@@ -1,7 +1,7 @@
 <!-- GitHub Actions: how each build went, and what a failed step printed. -->
 <script lang="ts">
   import { slide } from 'svelte/transition'
-  import { PullService } from '../../bindings/github.com/vxpzr/slipstream'
+  import { PullService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Icon from '../lib/Icon.svelte'
   import Mark from '../lib/Mark.svelte'
   import MotionList from '../lib/MotionList.svelte'

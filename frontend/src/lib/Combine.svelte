@@ -1,7 +1,7 @@
 <!-- Merge or rebase: with a branch the user picks or, when both sides have new commits, with the remote. -->
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import type { Distance } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
   import Dialog from './Dialog.svelte'
   import Picker, { type Choice } from './Picker.svelte'

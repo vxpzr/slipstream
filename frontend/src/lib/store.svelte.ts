@@ -1,5 +1,5 @@
-import { AccountService, FixService, PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Account, Fix, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream'
+import { AccountService, FixService, PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+import type { Account, Fix, RepoInfo } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { Branch, Commit, Conflict, Diff, DiffLine, File, Finding, Outcome, Return, Slug, Stash, Status, Step, TidyGroup } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 
 import { builds } from './builds.svelte'

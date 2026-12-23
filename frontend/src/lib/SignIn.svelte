@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { Clipboard } from '@wailsio/runtime'
-  import { AccountService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { AccountService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Dialog from './Dialog.svelte'
   import Swap from './Swap.svelte'
   import { store } from './store.svelte'

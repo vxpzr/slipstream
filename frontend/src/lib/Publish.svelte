@@ -1,7 +1,7 @@
 <!-- Makes a home on GitHub for a repository that is only on this computer. -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { PullService } from '../../bindings/github.com/vxpzr/slipstream'
+  import { PullService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Dialog from './Dialog.svelte'
   import Tabs from './Tabs.svelte'
   import { store } from './store.svelte'

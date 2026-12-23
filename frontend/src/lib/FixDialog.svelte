@@ -2,8 +2,8 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { slide } from 'svelte/transition'
-  import { FixService as api, PullService } from '../../bindings/github.com/vxpzr/slipstream'
-  import type { Fix } from '../../bindings/github.com/vxpzr/slipstream'
+  import { FixService as api, PullService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+  import type { Fix } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Command from './Command.svelte'
   import Dialog from './Dialog.svelte'
   import Progress from './Progress.svelte'

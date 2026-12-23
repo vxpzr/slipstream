@@ -1,4 +1,4 @@
-import { AccountService, PullService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import { AccountService, PullService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { Slug } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 import type { Inbox as Box, InboxPull, Notice } from '../../bindings/github.com/vxpzr/slipstream/internal/github'
 import type { Row } from './MotionList.svelte'

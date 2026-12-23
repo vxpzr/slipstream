@@ -1,7 +1,7 @@
 <!-- An AI app wants to change something. Nothing happens until the user allows it. -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { AgentAsk } from '../../bindings/github.com/vxpzr/slipstream'
+  import type { AgentAsk } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Dialog from './Dialog.svelte'
   import { agents } from './agents.svelte'
 

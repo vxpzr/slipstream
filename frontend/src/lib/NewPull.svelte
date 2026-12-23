@@ -1,8 +1,8 @@
 <!-- Opens a pull request from the current branch, pushing it first if needed. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { PullService as api } from '../../bindings/github.com/vxpzr/slipstream'
-  import type { PullStart } from '../../bindings/github.com/vxpzr/slipstream'
+  import { PullService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+  import type { PullStart } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import type { Slug } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
   import Dialog from './Dialog.svelte'
   import Swap from './Swap.svelte'

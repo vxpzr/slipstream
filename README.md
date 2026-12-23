@@ -170,17 +170,18 @@ The app is then in the `bin` folder. On Windows, open `bin\slipstream.exe`.
 | Command | What it does |
 |---|---|
 | `wails3 dev` | Runs the app and reloads it as you edit |
-| `go test ./internal/...` | Tests the Git and GitHub code |
+| `go test ./...` | Tests all the Go code |
 | `wails3 package` | On Windows, builds the installer (needs [NSIS](https://nsis.sourceforge.io)) |
 | `wails3 task darwin:package:dmg` | On a Mac, builds the DMG |
 | `npm run check` | Checks the interface code (run it in `frontend`) |
 
 | Folder | What's inside |
 |---|---|
+| `internal/app` | The window, and the services that link the interface to everything else |
 | `internal/git` | Everything that talks to Git |
 | `internal/github` | Signing in to GitHub and calling its API |
+| `internal/agent` | The connector for AI apps |
 | `frontend/src` | The interface, written in Svelte |
-| `reposervice.go` | The link between them |
 | `build` | Icons and packaging |
 
 Slipstream is built with [Go](https://go.dev), [Wails](https://v3.wails.io) and [Svelte](https://svelte.dev).

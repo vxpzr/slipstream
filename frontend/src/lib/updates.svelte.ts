@@ -1,5 +1,5 @@
-import { AboutService, UpdateService as api } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Changes, UpdateState } from '../../bindings/github.com/vxpzr/slipstream'
+import { AboutService, UpdateService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+import type { Changes, UpdateState } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import { pulls, shared } from './pulls.svelte'
 import { settings } from './settings.svelte'
 import { store, type View } from './store.svelte'

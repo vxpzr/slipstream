@@ -2,7 +2,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { slide } from 'svelte/transition'
-  import { PullService } from '../../bindings/github.com/vxpzr/slipstream'
+  import { PullService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Avatar from './Avatar.svelte'
   import Composer from './Composer.svelte'
   import DiffPane from './DiffPane.svelte'

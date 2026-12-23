@@ -1,6 +1,6 @@
 <!-- An issue with its conversation, or the notes of a release. -->
 <script lang="ts">
-  import { PullService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { PullService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import type { Page } from '../../bindings/github.com/vxpzr/slipstream/internal/github'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'

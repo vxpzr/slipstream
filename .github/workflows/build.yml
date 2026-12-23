@@ -61,7 +61,8 @@ jobs:
         shell: bash
         run: |
           local=http://127.0.0.1:9556
-          go build -tags production -ldflags "-H windowsgui -X main.testVersion=0.0.1 -X main.updateFeed=$local/latest -X main.updateFiles=$local/files/" -o bin/older.exe .
+          app=github.com/vxpzr/slipstream/internal/app
+          go build -tags production -ldflags "-H windowsgui -X $app.testVersion=0.0.1 -X $app.updateFeed=$local/latest -X $app.updateFiles=$local/files/" -o bin/older.exe .
 
       - name: Install it, open it, update it and remove it
         shell: powershell
@@ -129,7 +130,8 @@ jobs:
       - name: Build an older copy that looks for updates on this computer
         run: |
           local=http://127.0.0.1:9556
-          go build -tags production -ldflags "-X main.testVersion=0.0.1 -X main.updateFeed=$local/latest -X main.updateFiles=$local/files/" -o bin/older .
+          app=github.com/vxpzr/slipstream/internal/app
+          go build -tags production -ldflags "-X $app.testVersion=0.0.1 -X $app.updateFeed=$local/latest -X $app.updateFiles=$local/files/" -o bin/older .
       - name: Install it, open it, update it and close it
         run: |
           mkdir pictures

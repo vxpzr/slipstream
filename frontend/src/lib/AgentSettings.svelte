@@ -1,8 +1,8 @@
 <!-- Letting AI apps such as Claude work through Slipstream. -->
 <script lang="ts">
   import { slide } from 'svelte/transition'
-  import { AgentService as api } from '../../bindings/github.com/vxpzr/slipstream'
-  import type { AgentApp, AgentSetup } from '../../bindings/github.com/vxpzr/slipstream'
+  import { AgentService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+  import type { AgentApp, AgentSetup } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Command from './Command.svelte'
   import Icon from './Icon.svelte'
   import Switch from './Switch.svelte'

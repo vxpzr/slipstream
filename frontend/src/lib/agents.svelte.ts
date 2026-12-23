@@ -1,6 +1,6 @@
 import { Events } from '@wailsio/runtime'
-import { AgentService as api } from '../../bindings/github.com/vxpzr/slipstream'
-import type { AgentAsk, AgentEvent } from '../../bindings/github.com/vxpzr/slipstream'
+import { AgentService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+import type { AgentAsk, AgentEvent } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import { builds } from './builds.svelte'
 import { pulls } from './pulls.svelte'
 import { store } from './store.svelte'

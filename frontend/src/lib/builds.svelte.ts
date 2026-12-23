@@ -1,4 +1,4 @@
-import { PullService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import { PullService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { Slug } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 import type { Build, Job, JobStep, StepLog } from '../../bindings/github.com/vxpzr/slipstream/internal/github'
 import { store } from './store.svelte'

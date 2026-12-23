@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { slide } from 'svelte/transition'
-  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import type { Blame, BlameCommit } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
   import Code from './Code.svelte'
   import Swap from './Swap.svelte'

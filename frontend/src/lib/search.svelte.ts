@@ -1,5 +1,5 @@
 import { untrack } from 'svelte'
-import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { Hit } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 import { store } from './store.svelte'
 

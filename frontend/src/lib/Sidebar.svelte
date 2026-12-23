@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Clipboard } from '@wailsio/runtime'
   import { flip } from 'svelte/animate'
-  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import { folderName, place, type MenuItem } from './menu'
   import AccountButton from './AccountButton.svelte'
   import UpdateButton from './UpdateButton.svelte'

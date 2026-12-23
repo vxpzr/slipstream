@@ -1,5 +1,5 @@
-import { SettingsService as api } from '../../bindings/github.com/vxpzr/slipstream'
-import type { Settings } from '../../bindings/github.com/vxpzr/slipstream'
+import { SettingsService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+import type { Settings } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import { store } from './store.svelte'
 
 export type { Settings }

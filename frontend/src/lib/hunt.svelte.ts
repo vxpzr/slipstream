@@ -1,4 +1,4 @@
-import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import { search } from './search.svelte'
 import { store, type Commit, type RepoInfo } from './store.svelte'
 import { work } from './work.svelte'

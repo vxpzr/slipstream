@@ -1,4 +1,4 @@
-import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
 import type { TidyGroup, TidyProblem } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
 import { store, type Commit } from './store.svelte'
 

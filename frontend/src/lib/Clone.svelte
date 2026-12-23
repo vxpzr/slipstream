@@ -1,7 +1,7 @@
 <!-- Copies a repository to this computer: one of the user's own, or any address. -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { PullService, RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import type { Slug } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
   import type { RepoSummary } from '../../bindings/github.com/vxpzr/slipstream/internal/github'
   import Dialog from './Dialog.svelte'

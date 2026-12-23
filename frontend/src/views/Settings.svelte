@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { slide } from 'svelte/transition'
-  import { AboutService, PullService } from '../../bindings/github.com/vxpzr/slipstream'
+  import { AboutService, PullService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import type { Diff } from '../lib/store.svelte'
   import AgentSettings from '../lib/AgentSettings.svelte'
   import Avatar from '../lib/Avatar.svelte'

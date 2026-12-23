@@ -1,7 +1,7 @@
 <!-- Starts looking for the commit that broke something: when did it last work? -->
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream'
+  import { RepoService as api } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import type { BisectPlan } from '../../bindings/github.com/vxpzr/slipstream/internal/git'
   import Dialog from './Dialog.svelte'
   import Picker, { type Choice } from './Picker.svelte'

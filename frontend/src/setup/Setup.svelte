@@ -2,8 +2,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { Window } from '@wailsio/runtime'
-  import { SetupService } from '../../bindings/github.com/vxpzr/slipstream'
-  import type { SetupInfo } from '../../bindings/github.com/vxpzr/slipstream'
+  import { SetupService } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
+  import type { SetupInfo } from '../../bindings/github.com/vxpzr/slipstream/internal/app'
   import Icon from '../lib/Icon.svelte'
   import Swap from '../lib/Swap.svelte'
   import Mark from './Mark.svelte'
