@@ -53,7 +53,9 @@ func Run(files Files) {
 	git.GitHubToken = accounts.github.Token
 	pulls := &PullService{repos: repos, github: accounts.github}
 	releases := &ReleaseService{repos: repos, github: accounts.github}
-	releases.emit = func(name string, data any) { releases.app.Event.Emit(name, data) }
+	emit := func(name string, data any) { releases.app.Event.Emit(name, data) }
+	releases.emit = emit
+	computers := &ComputerService{emit: emit}
 	about := &AboutService{}
 	updates := &UpdateService{resumed: resumed}
 	fixes := &FixService{accounts: accounts}
@@ -67,6 +69,7 @@ func Run(files Files) {
 			application.NewService(accounts),
 			application.NewService(pulls),
 			application.NewService(releases),
+			application.NewService(computers),
 			application.NewService(settings),
 			application.NewService(about),
 			application.NewService(updates),

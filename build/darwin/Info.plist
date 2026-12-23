@@ -26,5 +26,7 @@
 		<string>true</string>
 		<key>NSHumanReadableCopyright</key>
 		<string>(c) 2026 Slipstream contributors</string>
-	</dict>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Slipstream connects to your other computers on this network, once you pair them.</string>
+    </dict>
 </plist>
