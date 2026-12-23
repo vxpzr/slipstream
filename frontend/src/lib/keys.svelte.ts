@@ -2,6 +2,7 @@ import { builds } from './builds.svelte'
 import { hunt } from './hunt.svelte'
 import { inbox } from './inbox.svelte'
 import { pulls } from './pulls.svelte'
+import { releases } from './releases.svelte'
 import { search } from './search.svelte'
 import { settings } from './settings.svelte'
 import { store, type View } from './store.svelte'
@@ -19,7 +20,7 @@ export const commands: Command[] = [
   { id: 'open', group: 'General', label: 'Open a repository', standard: 'Mod+O', run: () => void store.pickRepo() },
   { id: 'clone', group: 'General', label: 'Clone a repository', standard: 'Mod+Shift+O', run: () => (store.cloning = { open: true, busy: false }) },
   { id: 'new', group: 'General', label: 'New repository', standard: 'Mod+N', run: () => (store.creating = { folder: '' }) },
-  { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true); void builds.refresh() } },
+  { id: 'refresh', group: 'General', label: 'Refresh', standard: 'F5', run: () => { void store.refresh(); if (store.view === 'pulls') void pulls.refresh(true); if (store.view === 'inbox') void inbox.refresh(true); if (store.view === 'releases') void releases.refresh(); void builds.refresh() } },
   { id: 'editor', group: 'General', label: 'Open in your code editor', standard: 'Mod+E', when: () => !!store.editor, run: () => store.openIn(false) },
   { id: 'terminal', group: 'General', label: 'Open in a terminal', standard: 'Mod+T', run: () => store.openIn(true) },
   { id: 'settings', group: 'General', label: 'Settings', standard: 'Mod+Comma', run: show('settings') },
@@ -32,6 +33,7 @@ export const commands: Command[] = [
   { id: 'hunt', group: 'Go to', label: 'Find what broke it', standard: 'Mod+Shift+F', when: () => hunt.canStart, run: () => hunt.ask() },
   { id: 'pulls', group: 'Go to', label: 'Pull requests', standard: 'Mod+4', run: show('pulls') },
   { id: 'builds', group: 'Go to', label: 'Builds', standard: 'Mod+5', run: show('builds') },
+  { id: 'releases', group: 'Go to', label: 'Releases', standard: 'Mod+6', run: show('releases') },
   { id: 'submit', group: 'Changes and comments', label: 'Commit, or send a comment', standard: 'Mod+Enter', when: onChanges, run: () => void store.commitStaged() },
   { id: 'stage-all', group: 'Changes and comments', label: 'Stage all files', standard: 'Mod+Shift+A', when: onChanges, run: () => void store.setStaged(store.status?.unstaged ?? [], true) },
   { id: 'unstage-all', group: 'Changes and comments', label: 'Unstage all files', standard: 'Mod+Shift+U', when: onChanges, run: () => void store.setStaged(store.status?.staged ?? [], false) },

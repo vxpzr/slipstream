@@ -9,7 +9,7 @@ import { settings } from './settings.svelte'
 import { updates } from './updates.svelte'
 
 export type { Branch, Commit, Conflict, Diff, DiffLine, File, RepoInfo, Return, Stash, Status, Step }
-export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'builds' | 'settings' | 'changelog'
+export type View = 'inbox' | 'changes' | 'history' | 'pulls' | 'builds' | 'releases' | 'settings' | 'changelog'
 export type Group = 'conflicted' | 'staged' | 'unstaged'
 export type Selection = { path: string; group: Group }
 export type Side = 'ours' | 'theirs'

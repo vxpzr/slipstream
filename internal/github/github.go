@@ -24,6 +24,8 @@ var (
 	clientID = "Ov23liq769Use9tR3SmN"
 	webURL   = "https://github.com"
 	apiURL   = "https://api.github.com"
+	// Files go to an address of their own.
+	uploadURL = "https://uploads.github.com"
 )
 
 // repo covers code, pull requests and notifications. read:org is for team review
@@ -64,11 +66,12 @@ type Store interface {
 }
 
 type Client struct {
-	ClientID string
-	WebURL   string
-	APIURL   string
-	Store    Store
-	HTTP     *http.Client
+	ClientID  string
+	WebURL    string
+	APIURL    string
+	UploadURL string
+	Store     Store
+	HTTP      *http.Client
 
 	now  func() time.Time
 	wait func(context.Context, time.Duration) error
@@ -81,7 +84,7 @@ type Client struct {
 
 func New(store Store) *Client {
 	return &Client{
-		ClientID: clientID, WebURL: webURL, APIURL: apiURL, Store: store,
+		ClientID: clientID, WebURL: webURL, APIURL: apiURL, UploadURL: uploadURL, Store: store,
 		HTTP: &http.Client{Timeout: 30 * time.Second},
 		now:  time.Now, wait: sleep,
 	}
@@ -254,7 +257,11 @@ func (c *Client) request(ctx context.Context, method, token, path string, body [
 		return 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github+json")
+	accept := "application/vnd.github+json"
+	if strings.Contains(path, "/releases") {
+		accept = "application/vnd.github.full+json" // with the notes as HTML too
+	}
+	req.Header.Set("Accept", accept)
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	return c.send(req, out)
 }

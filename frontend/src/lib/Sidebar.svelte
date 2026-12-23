@@ -20,6 +20,7 @@
     { view: 'history', label: 'History' },
     { view: 'pulls', label: 'Pull requests' },
     { view: 'builds', label: 'Builds' },
+    { view: 'releases', label: 'Releases' },
   ]
   const at = $derived(nav.findIndex((n) => n.view === store.view))
   const changed = $derived(new Set(store.files().map((f) => f.path)).size)

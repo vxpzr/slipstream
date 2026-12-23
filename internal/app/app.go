@@ -51,6 +51,7 @@ func Run(files Files) {
 	accounts := NewAccountService()
 	git.GitHubToken = accounts.github.Token
 	pulls := &PullService{repos: repos, github: accounts.github}
+	releases := &ReleaseService{repos: repos, github: accounts.github}
 	about := &AboutService{}
 	updates := &UpdateService{resumed: resumed}
 	fixes := &FixService{accounts: accounts}
@@ -63,6 +64,7 @@ func Run(files Files) {
 			application.NewService(repos),
 			application.NewService(accounts),
 			application.NewService(pulls),
+			application.NewService(releases),
 			application.NewService(settings),
 			application.NewService(about),
 			application.NewService(updates),
@@ -76,7 +78,7 @@ func Run(files Files) {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
-	repos.app, accounts.app, pulls.app, about.app, updates.app, agents.app = app, app, app, app, app, app
+	repos.app, accounts.app, pulls.app, releases.app, about.app, updates.app, agents.app = app, app, app, app, app, app, app
 
 	setMenu(app)
 

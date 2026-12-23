@@ -14,6 +14,7 @@
   import NewRepo from './lib/NewRepo.svelte'
   import Palette from './lib/Palette.svelte'
   import Publish from './lib/Publish.svelte'
+  import PublishRelease from './lib/PublishRelease.svelte'
   import Sidebar from './lib/Sidebar.svelte'
   import SignIn from './lib/SignIn.svelte'
   import Swap from './lib/Swap.svelte'
@@ -28,6 +29,7 @@
   import { inbox } from './lib/inbox.svelte'
   import { keys } from './lib/keys.svelte'
   import { pulls, shared } from './lib/pulls.svelte'
+  import { releases } from './lib/releases.svelte'
   import { store } from './lib/store.svelte'
   import { updates } from './lib/updates.svelte'
   import { work } from './lib/work.svelte'
@@ -37,6 +39,7 @@
   import Inbox from './views/Inbox.svelte'
   import History from './views/History.svelte'
   import Pulls from './views/Pulls.svelte'
+  import Releases from './views/Releases.svelte'
   import Settings from './views/Settings.svelte'
 
   const viewOf = (id: string) => id.slice(id.lastIndexOf('|') + 1)
@@ -58,7 +61,7 @@
     if (store.palette && e.key === 'Escape') return store.togglePalette()
     const command = keys.find(e)
     if (!command || (command.when && !command.when())) return
-    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing || hunt.asking) return
+    if (store.signingIn || shared.merging || pulls.creating || store.combining || store.forking || store.stopping || store.guard || store.fixing || agents.asks.length || work.asking || store.cloning.open || store.creating || store.publishing || releases.asking || hunt.asking) return
     if (store.palette && command.id !== 'palette') return
     if (!store.repo && !['open', 'new', 'clone', 'settings'].includes(command.id)) return
     e.preventDefault()
@@ -84,6 +87,7 @@
                   {:else if viewOf(v) === 'history'}<History />
                   {:else if viewOf(v) === 'pulls'}<Pulls />
                   {:else if viewOf(v) === 'builds'}<Builds />
+                  {:else if viewOf(v) === 'releases'}<Releases />
                   {:else if viewOf(v) === 'settings'}<Settings />
                   {:else if viewOf(v) === 'changelog'}<Changelog />
                   {:else}<Inbox />
@@ -130,6 +134,7 @@
 {#if store.cloning.open}<Clone />{/if}
 {#if store.creating}<NewRepo folder={store.creating.folder} />{/if}
 {#if store.publishing}<Publish />{/if}
+{#if releases.asking}<PublishRelease release={releases.asking} />{/if}
 {#if hunt.asking}<HuntDialog good={hunt.asking.good} />{/if}
 {#if store.palette}<Palette />{/if}
 {#if store.fixing}{#key store.fixing}<FixDialog fix={store.fixing} />{/key}{/if}

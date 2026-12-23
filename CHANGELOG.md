@@ -2,6 +2,13 @@
 
 What changed in each version of Slipstream, newest first.
 
+## 0.1.3 (not released yet)
+
+### Added
+
+- A Releases page: write a release, add files to it and publish it, without leaving Slipstream.
+- A new release suggests the next version, and takes its notes from your changelog or your commits.
+
 ## 0.1.2 - 2026-12-23
 
 ### Added

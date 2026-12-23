@@ -16,7 +16,7 @@
     const go = (view: Exclude<typeof store.view, 'changelog'>, label: string): Choice =>
       ({ key: `go-${view}`, label: `Go to ${label}`, hint: keys.label(view), icon: view, run: () => (store.view = view) })
     return [
-      go('inbox', 'Inbox'), go('changes', 'Changes'), go('history', 'History'), go('pulls', 'Pull requests'), go('settings', 'Settings'),
+      go('inbox', 'Inbox'), go('changes', 'Changes'), go('history', 'History'), go('pulls', 'Pull requests'), go('builds', 'Builds'), go('releases', 'Releases'), go('settings', 'Settings'),
       ...(store.status?.hasRemote ? [
         { key: 'fetch', label: 'Fetch from remote', hint: keys.label('fetch'), icon: 'fetch', run: () => void store.runSync('fetch') },
         { key: 'pull', label: 'Pull', hint: keys.label('pull'), icon: 'pull', run: () => void store.runSync('pull') },
