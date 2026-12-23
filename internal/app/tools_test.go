@@ -152,3 +152,34 @@ func TestBuildNeedsTools(t *testing.T) {
 		t.Errorf("%+v", g)
 	}
 }
+
+// Without Apple's tools, a Mac's git opens a window whenever it runs.
+func TestAppleGitIsLeftAlone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a shell script")
+	}
+	dir := t.TempDir()
+	script := func(name, text string) string {
+		file := filepath.Join(dir, name)
+		if err := os.WriteFile(file, []byte("#!/bin/sh\n"+text+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	ran := filepath.Join(dir, "ran")
+	wasGit, wasSelect := appleGit, xcodeSelect
+	t.Cleanup(func() { appleGit, xcodeSelect = wasGit, wasSelect; build.ForgetPath() })
+	appleGit = script("git", "touch '"+ran+"'; echo git version 2.50.1")
+	t.Setenv("SHELL", "")
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	build.ForgetPath()
+
+	xcodeSelect = script("select", "exit 2")
+	if got := toolByID("git").look(t.Context()); got.Found || exists(ran) {
+		t.Errorf("%+v, and it ran: %v", got, exists(ran))
+	}
+	xcodeSelect = script("select", "exit 0")
+	if got := toolByID("git").look(t.Context()); !got.Found || got.Version != "2.50.1" {
+		t.Errorf("%+v", got)
+	}
+}

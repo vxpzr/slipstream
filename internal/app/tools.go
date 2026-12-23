@@ -92,6 +92,9 @@ func refreshTools() {
 	build.ForgetPath()
 }
 
+// Tests change these.
+var appleGit, xcodeSelect = "/usr/bin/git", "/usr/bin/xcode-select"
+
 var versionNumber = regexp.MustCompile(`\d+\.\d+(\.\d+)*`)
 
 func (t knownTool) look(ctx context.Context) Tool {
@@ -102,11 +105,16 @@ func (t knownTool) look(ctx context.Context) Tool {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	// A Mac always has this git, but without Apple's tools it opens a window that offers them.
+	// This looks every time somebody comes back to Slipstream, so it must not.
+	if file == appleGit && exec.CommandContext(ctx, xcodeSelect, "-p").Run() != nil {
+		return out
+	}
 	cmd := exec.CommandContext(ctx, file, t.version)
 	cmd.Dir, cmd.Env, cmd.WaitDelay = os.TempDir(), append(os.Environ(), "PATH="+buildPath()), time.Second
 	git.HideWindow(cmd)
 	said, err := cmd.CombinedOutput()
-	// A Mac has a git that only says how to get the real one.
+	// Apple's git also doesn't work until somebody accepts the licence of Xcode.
 	if out.Found = t.id != "git" || err == nil; out.Found {
 		out.Version = versionNumber.FindString(string(said))
 	}
