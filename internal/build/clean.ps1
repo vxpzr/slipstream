@@ -19,6 +19,19 @@ $null = $alive.BeginInvoke()
 
 $end = '1'
 try {
+    # Sandbox borrows WebView2 from the computer, but remembers the version from when Sandbox
+    # was set up. After an update, programs would look for a folder that is gone.
+    $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+    $edge = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate'
+    $there = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^\d+(\.\d+){3}$' -and (Test-Path "$($_.FullName)\msedgewebview2.exe") } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+    $known = Get-ItemProperty "$edge\ClientState\$id" -ErrorAction SilentlyContinue
+    if (-not $Stay -and $there -and $known.EBWebView -and -not (Test-Path $known.EBWebView)) {
+        Set-ItemProperty "$edge\ClientState\$id" EBWebView $there.FullName
+        foreach ($key in "$edge\ClientState\$id", "$edge\Clients\$id") {
+            if (Test-Path $key) { Set-ItemProperty $key pv $there.Name }
+        }
+    }
     $work = Get-Content "$In\work.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($name in $work.env.PSObject.Properties.Name) { Set-Item "env:$name" $work.env.$name }
     $env:SLIPSTREAM_FILES = $Files
