@@ -13,10 +13,10 @@ import (
 )
 
 // here runs the script that Sandbox would run, on this computer.
-func here(t *testing.T) (func(CleanTest, string) error, *sync.WaitGroup) {
+func here(t *testing.T) (func(context.Context, CleanTest, string) (SandboxWindow, error), *sync.WaitGroup) {
 	var all sync.WaitGroup
 	t.Cleanup(all.Wait)
-	return func(c CleanTest, _ string) error {
+	return func(_ context.Context, c CleanTest, _ string) (SandboxWindow, error) {
 		in := filepath.Join(c.Dir, "in")
 		cmd := exec.Command("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(in, "clean.ps1"),
 			"-In", in, "-Code", c.Code, "-Files", c.Files, "-Out", filepath.Join(c.Dir, "out"), "-Stay")
@@ -25,7 +25,7 @@ func here(t *testing.T) (func(CleanTest, string) error, *sync.WaitGroup) {
 				t.Logf("script: %v %s", err, out)
 			}
 		})
-		return nil
+		return nil, nil
 	}, &all
 }
 
@@ -74,6 +74,40 @@ func TestCleanStops(t *testing.T) {
 		t.Error(err, time.Since(begun))
 	}
 	script.Wait()
+}
+
+type pretendWindow struct{ shown, closed bool }
+
+func (p *pretendWindow) Show(show bool) { p.shown = show }
+func (p *pretendWindow) Close()         { p.closed = true }
+
+func TestCleanWindow(t *testing.T) {
+	t.Parallel()
+	c := cleanRig(t, "echo fine")
+	script, _ := here(t)
+	window := &pretendWindow{}
+	c.Opened = func(w SandboxWindow) { w.Show(true) }
+	err := c.run(t.Context(), func(ctx context.Context, c CleanTest, file string) (SandboxWindow, error) {
+		_, err := script(ctx, c, file)
+		return window, err
+	}, func(string) {})
+	if err != nil || !window.shown || !window.closed {
+		t.Errorf("%v %+v", err, window)
+	}
+	if _, err := os.Stat(filepath.Join(c.Dir, "in", "here")); err != nil {
+		t.Error("Sandbox isn't told that Slipstream is there")
+	}
+
+	// Stopped while it was starting: it still has to go away.
+	window = &pretendWindow{}
+	ctx, cancel := context.WithCancel(t.Context())
+	err = cleanRig(t, "echo never").run(ctx, func(context.Context, CleanTest, string) (SandboxWindow, error) {
+		cancel()
+		return window, nil
+	}, func(string) {})
+	if err != context.Canceled || !window.closed {
+		t.Errorf("%v %+v", err, window)
+	}
 }
 
 func TestSandboxFile(t *testing.T) {

@@ -69,7 +69,8 @@ type BuildState struct {
 	Error    string      `json:"error"`
 	Asking   bool        `json:"asking"` // the other computer waits for somebody to allow it
 	Steps    []BuildStep `json:"steps"`
-	Ready    bool        `json:"ready"` // it is built, and only has to be sent
+	Ready    bool        `json:"ready"`   // it is built, and only has to be sent
+	Sandbox  string      `json:"sandbox"` // hidden or shown, while it is tested in one that can be either
 }
 
 // BuildOutput is what a step of a build has printed since the last time.
@@ -100,7 +101,8 @@ type buildJob struct {
 	state   func(BuildState)
 	output  func(BuildOutput)
 
-	remote *remoteBuild // set if a paired computer does it
+	remote  *remoteBuild        // set if a paired computer does it
+	sandbox build.SandboxWindow // while it is tested in one that can be hidden
 }
 
 const allowedFile = "builds.json"
@@ -365,6 +367,27 @@ func (s *ReleaseService) StopBuild(system string) {
 	}
 }
 
+// ShowSandbox shows the Windows Sandbox that this computer's build is tested in, or hides it.
+func (s *ReleaseService) ShowSandbox(show bool) {
+	s.mu.Lock()
+	job := s.jobs[s.system()]
+	if job == nil || job.sandbox == nil {
+		s.mu.Unlock()
+		return
+	}
+	window := job.sandbox
+	s.mu.Unlock()
+	window.Show(show)
+	s.tell(job, func() {
+		if job.sandbox == nil { // it closed meanwhile
+			return
+		}
+		if job.Sandbox = "hidden"; show {
+			job.Sandbox = "shown"
+		}
+	})
+}
+
 // ServiceShutdown stops builds when Slipstream closes, and cleans up after them.
 func (s *ReleaseService) ServiceShutdown() error {
 	s.mu.Lock()
@@ -590,7 +613,9 @@ func (s *ReleaseService) make(ctx context.Context, job *buildJob) error {
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			return err
 		}
-		return build.CleanTest{Dir: dir, Code: job.code(), Files: job.made(), Commands: job.recipe.CleanTest, Network: job.recipe.CleanNetwork,
+		defer s.tell(job, func() { job.sandbox, job.Sandbox = nil, "" })
+		opened := func(w build.SandboxWindow) { s.tell(job, func() { job.sandbox, job.Sandbox = w, "hidden" }) }
+		return build.CleanTest{Dir: dir, Code: job.code(), Files: job.made(), Commands: job.recipe.CleanTest, Network: job.recipe.CleanNetwork, Opened: opened,
 			Env: map[string]string{"SLIPSTREAM_VERSION": job.version(), "SLIPSTREAM_TAG": job.Tag, "SLIPSTREAM_COMMIT": job.commit}}.Run(ctx, print)
 	})
 }

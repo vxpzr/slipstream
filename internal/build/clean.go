@@ -24,6 +24,14 @@ type CleanTest struct {
 	Commands []string
 	Network  bool
 	Env      map[string]string
+	// Opened gets the window if Sandbox runs without showing it. Nil if it can't be hidden.
+	Opened func(SandboxWindow)
+}
+
+// SandboxWindow is a Sandbox that this computer's user doesn't see unless they ask to.
+type SandboxWindow interface {
+	Show(bool)
+	Close()
 }
 
 // SandboxState is whether this computer can do clean tests.
@@ -41,6 +49,7 @@ var (
 
 	startLimit = 4 * time.Minute  // the first start after an update takes a while
 	beatLimit  = 30 * time.Second // without a sign of life
+	hereEvery  = 2 * time.Second  // how often Sandbox hears that Slipstream is still there
 	cleanLimit = time.Hour
 )
 
@@ -105,7 +114,7 @@ func waitForSandbox(ctx context.Context) error {
 	}
 }
 
-func (c CleanTest) run(ctx context.Context, open func(c CleanTest, file string) error, print func(string)) error {
+func (c CleanTest) run(ctx context.Context, open func(ctx context.Context, c CleanTest, file string) (SandboxWindow, error), print func(string)) error {
 	in, out := filepath.Join(c.Dir, "in"), filepath.Join(c.Dir, "out")
 	work, err := json.Marshal(map[string]any{"commands": c.Commands, "env": c.Env})
 	if err != nil {
@@ -123,17 +132,27 @@ func (c CleanTest) run(ctx context.Context, open func(c CleanTest, file string) 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := open(c, file); err != nil {
+	window, err := open(ctx, c, file)
+	if ctx.Err() != nil {
+		if window != nil {
+			window.Close()
+		}
+		return ctx.Err()
+	}
+	if err != nil {
 		return fmt.Errorf("Windows Sandbox could not be started: %w", err)
 	}
+	if window != nil && c.Opened != nil {
+		c.Opened(window)
+	}
 
-	r := &cleanRun{out: out, print: &lines{print: print}, number: 1}
+	r := &cleanRun{in: in, out: out, print: &lines{print: print}, number: 1}
 	defer r.close()
 	print("Starting a clean Windows")
 	ctx, cancel := context.WithTimeout(ctx, cleanLimit)
 	defer cancel()
 	err = r.watch(ctx)
-	r.stop(in)
+	r.stop(window)
 	if errors.Is(err, context.DeadlineExceeded) {
 		return errors.New("The clean test took more than an hour.")
 	}
@@ -142,12 +161,15 @@ func (c CleanTest) run(ctx context.Context, open func(c CleanTest, file string) 
 
 // cleanRun follows a test through the files that it writes.
 type cleanRun struct {
+	in     string
 	out    string
 	print  *lines
 	number int
 	files  [2]*os.File // what the command that is running prints, and its errors
 	beat   string
 	last   time.Time // that beat was a new one
+	here   time.Time // that Sandbox was last told that this still runs
+	times  int
 }
 
 // small reads one of the short files. What is in there comes from the programs that were
@@ -193,6 +215,12 @@ func (r *cleanRun) alive() bool {
 func (r *cleanRun) watch(ctx context.Context) error {
 	r.last = time.Now()
 	for {
+		// A hidden Sandbox would stay open for good if Slipstream crashed.
+		if time.Since(r.here) > hereEvery {
+			r.here = time.Now()
+			r.times++
+			_ = os.WriteFile(filepath.Join(r.in, "here"), []byte(strconv.Itoa(r.times)), 0o600)
+		}
 		end := r.small("end.txt") // before the output, which is complete once this is there
 		r.follow(end != "")
 		if end != "" {
@@ -258,8 +286,12 @@ func (r *cleanRun) close() {
 }
 
 // stop closes Sandbox, and waits a little for it to be gone.
-func (r *cleanRun) stop(in string) {
-	_ = os.WriteFile(filepath.Join(in, "stop"), nil, 0o600)
+func (r *cleanRun) stop(window SandboxWindow) {
+	_ = os.WriteFile(filepath.Join(r.in, "stop"), nil, 0o600)
+	if window != nil {
+		window.Close()
+		return
+	}
 	for range 100 {
 		if time.Since(r.last) > 3*time.Second {
 			return

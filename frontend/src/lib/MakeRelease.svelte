@@ -7,7 +7,7 @@
   import Progress from './Progress.svelte'
   import { computers } from './computers.svelte'
   import { listOf, making, systemName } from './making.svelte'
-  import { MOVE, ms } from './motion'
+  import { appear, MOVE, ms } from './motion'
   import type { Release } from './releases.svelte'
   import { store } from './store.svelte'
 
@@ -84,6 +84,7 @@
     <div class="line top">
       {#if job}<Mark state={job.state} />{/if}
       <div class="grow"><strong>{systemName(s.system)}</strong><div class="muted">{about(s)}</div></div>
+      {#if running && s.here && job?.sandbox}<button class="btn" title="The clean Windows that this is being tested in" in:appear onclick={() => making.showSandbox(job.sandbox === 'hidden')}>{job.sandbox === 'hidden' ? 'Show Sandbox' : 'Hide Sandbox'}</button>{/if}
       {#if running}<button class="btn" onclick={() => making.stop(s.system)}>Stop</button>
       {:else}
         {#if s.github && !job?.ready}<button class="btn" title="Takes the files from GitHub’s build of this commit, and starts one if there is none" disabled={making.busy} onclick={() => making.start(r, known!, s.system, false, true)}>Use GitHub</button>{/if}

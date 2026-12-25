@@ -8,7 +8,7 @@ import { store } from './store.svelte'
 
 export type { BuildPlan }
 type Step = { name: string; command: boolean; percent: number; state: string; started: number; finished: number }
-export type Job = { release: number; tag: string; system: string; computer: string; github: boolean; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean }
+export type Job = { release: number; tag: string; system: string; computer: string; github: boolean; state: string; error: string; asking: boolean; steps: Step[]; ready: boolean; sandbox: '' | 'hidden' | 'shown' }
 /** A build that this computer does for a paired one. */
 export type Guest = { id: string; computer: string; repo: string; tag: string; state: string; step: string; asking: boolean; commands: string[]; clean: string[]; network: boolean; lacks: string[] }
 
@@ -143,6 +143,11 @@ class Making {
   /** Offers to turn on Windows Sandbox. */
   async sandbox() {
     store.fixing ??= await FixService.Sandbox()
+  }
+
+  /** Shows the Sandbox that a build is tested in, or hides it again. */
+  showSandbox(show: boolean) {
+    void api.ShowSandbox(show)
   }
 
   stop(system: string) {

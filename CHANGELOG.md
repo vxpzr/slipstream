@@ -10,7 +10,7 @@ What changed in each version of Slipstream, newest first.
 - A new release suggests the next version, and takes its notes from your changelog or your commits.
 - Build a release on your own computer: a fresh copy, live output, and the files go straight to the draft.
 - Pair your PC and your Mac in **Settings** > **Computers**, and build a release on one from the other.
-- Test a release in **Windows Sandbox**, a clean Windows without your files or settings, before it goes to the draft.
+- Test a release in **Windows Sandbox**, a clean and hidden Windows without your files, before it goes to the draft.
 - Let Slipstream install what it needs: Git and the tools for building releases, in its installer or in **Settings** > **Tools**.
 - **Use GitHub** adds the files from GitHub's own build of a commit, for any system you don't want to build yourself.
 

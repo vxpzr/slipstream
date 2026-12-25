@@ -7,9 +7,13 @@ $ErrorActionPreference = 'Stop'
 # Slipstream takes this as a sign of life, and somebody closing Sandbox as the end of it.
 $alive = [powershell]::Create().AddScript({
     param($In, $Out, $Stay, $Me)
+    $here = ''; $quiet = 0
     for ($i = 1; ; $i++) {
         [IO.File]::WriteAllText("$Out\beat.txt", "$i")
-        if (Test-Path "$In\stop") {
+        # Slipstream counts in this file. After a minute without a new number it is gone.
+        $now = try { [IO.File]::ReadAllText("$In\here") } catch { $here }
+        if ($now -ne $here) { $here = $now; $quiet = 0 } else { $quiet++ }
+        if ((Test-Path "$In\stop") -or $quiet -gt 120) {
             if ($Stay) { Stop-Process -Id $Me -Force } else { shutdown.exe /s /f /t 0 }
         }
         Start-Sleep -Milliseconds 500

@@ -79,7 +79,7 @@ func fixFor(goos, message string, has func(string) bool) *Fix {
 		}
 	case windows && message == sandboxOff:
 		f.ID, f.Title = "sandbox", "Turn on Windows Sandbox"
-		f.Text = "It is a clean Windows in a window, which forgets everything when it closes. Slipstream tests releases in it, so you see what people get who have never had your app."
+		f.Text = "It is a clean Windows that forgets everything when it closes. Slipstream tests releases in it, so you see what people get who have never had your app."
 		f.Note = "It is part of Windows, and needs about 1 GB of space. Windows asks for permission first, and may need a restart afterwards."
 		f.Command, f.Label = `Enable-WindowsOptionalFeature -Online -All -FeatureName "Containers-DisposableClientVM"`, "Turn it on"
 		f.Shell = "PowerShell as an administrator"

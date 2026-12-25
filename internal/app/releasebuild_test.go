@@ -326,3 +326,28 @@ func TestCleanNetworkIsShown(t *testing.T) {
 		}
 	}
 }
+
+type pretendSandbox struct{ shown bool }
+
+func (p *pretendSandbox) Show(show bool) { p.shown = show }
+func (p *pretendSandbox) Close()         {}
+
+func TestShowSandbox(t *testing.T) {
+	var last BuildState
+	job := &buildJob{state: func(state BuildState) { last = state }}
+	s := &ReleaseService{jobs: map[string]*buildJob{build.Here(): job}}
+	s.ShowSandbox(true) // there is none
+	if last.Sandbox != "" {
+		t.Error(last.Sandbox)
+	}
+	window := &pretendSandbox{}
+	job.sandbox, job.Sandbox = window, "hidden"
+	s.ShowSandbox(true)
+	if !window.shown || last.Sandbox != "shown" {
+		t.Error(window.shown, last.Sandbox)
+	}
+	s.ShowSandbox(false)
+	if window.shown || last.Sandbox != "hidden" {
+		t.Error(window.shown, last.Sandbox)
+	}
+}
